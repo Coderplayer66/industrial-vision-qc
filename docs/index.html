@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Industrial Vision QC — OpenCV Inspection Prototype</title>
+<style>
+  :root { --bg:#f8fafc; --card:#ffffff; --text:#1a202c; --muted:#4a5568; --navy:#0f172a; --accent:#0369a1; --border:#e2e8f0; --pass-bg:#dcfce7; --pass-fg:#166534; --fail-bg:#fee2e2; --fail-fg:#991b1b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+  header { background:linear-gradient(135deg,#0f172a,#0369a1); color:#fff; padding:2.4rem 1.4rem 2.1rem; }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 1rem; }
+  h1 { margin:0 0 .4rem; font-size:1.95rem; }
+  .sub { opacity:.92; max-width:840px; }
+  .btn-row { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:1.1rem; }
+  .btn { background:rgba(255,255,255,.16); color:#fff; text-decoration:none; padding:.45rem .9rem; border-radius:6px; font-weight:600; font-size:.9rem; }
+  .btn:hover { background:rgba(255,255,255,.28); }
+  main { padding:2rem 0 4rem; }
+  section { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:1.5rem; margin-bottom:1.5rem; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  h2 { margin-top:0; color:var(--navy); border-bottom:2px solid var(--border); padding-bottom:.45rem; font-size:1.3rem; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; margin-bottom:1rem; }
+  .kpi { background:#f1f5f9; padding:.95rem 1rem; border-radius:8px; border-left:4px solid var(--accent); }
+  .kpi .lbl { font-size:.76rem; color:var(--muted); text-transform:uppercase; font-weight:700; }
+  .kpi .val { font-size:1.4rem; font-weight:700; margin-top:.2rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.9rem; }
+  .card { background:#f8fafc; border:1px solid var(--border); border-top:3px solid var(--accent); border-radius:8px; padding:.85rem 1rem; }
+  .card h4 { margin:0 0 .35rem; color:var(--navy); }
+  .card p { margin:0; font-size:.87rem; color:var(--muted); }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fit,minmax(440px,1fr)); gap:1rem; }
+  @media (max-width:520px) { .gallery { grid-template-columns:1fr; } }
+  .sample-card { border:1px solid var(--border); border-radius:8px; padding:.85rem; background:#f8fafc; }
+  .sample-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:.6rem; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+  figure { margin:0; }
+  figure img { width:100%; height:auto; border-radius:5px; border:1px solid var(--border); display:block; }
+  figcaption { font-size:.78rem; color:var(--muted); margin-top:.25rem; }
+  .sample-meta { margin-top:.55rem; font-size:.8rem; color:var(--muted); }
+  .badge { display:inline-block; padding:.14rem .55rem; border-radius:999px; font-size:.75rem; font-weight:700; }
+  .badge.pass { background:var(--pass-bg); color:var(--pass-fg); }
+  .badge.fail { background:var(--fail-bg); color:var(--fail-fg); }
+  .note { background:#fffbeb; border-left:4px solid #d97706; padding:.8rem 1rem; border-radius:6px; font-size:.89rem; color:#78350f; margin:.9rem 0; }
+  .table-wrap { overflow-x:auto; margin-top:.8rem; }
+  table { width:100%; border-collapse:collapse; font-size:.84rem; }
+  th, td { border:1px solid var(--border); padding:.45rem .6rem; text-align:left; }
+  th { background:var(--navy); color:#fff; }
+  tr:nth-child(even) { background:#f8fafc; }
+  .reason { font-size:.78rem; color:var(--muted); }
+  .filter-bar { display:flex; gap:.5rem; margin:.6rem 0; }
+  .fbtn { border:1px solid var(--border); background:#f1f5f9; padding:.35rem .8rem; border-radius:6px; cursor:pointer; font-weight:600; }
+  .fbtn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  code { background:#e2e8f0; padding:.08rem .3rem; border-radius:4px; font-size:.83em; }
+  pre { background:#0f172a; color:#e2e8f0; padding:.9rem; border-radius:6px; overflow-x:auto; font-size:.82rem; }
+  pre code { background:none; color:inherit; }
+  footer { text-align:center; color:var(--muted); font-size:.85rem; padding-bottom:2rem; }
+  footer a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>OpenCV Industrial Vision Inspection Prototype</h1>
+  <div class="sub">PC-local smart manufacturing machine vision QC pipeline: synthetic part generation, contour localization, pixel-to-mm dimensional measurement, rule-based defect detection (black spots, scratches, edge chips), YAML PASS/FAIL gating, CSV audit reports, and Streamlit UI.</div>
+  <div class="btn-row">
+    <a class="btn" href="https://github.com/Coderplayer66/industrial-vision-qc" target="_blank">GitHub Source</a>
+    <a class="btn" href="#gallery">Visual Before/After Gallery</a>
+    <a class="btn" href="#benchmark">24-Sample Benchmark</a>
+    <a class="btn" href="https://coderplayer66.github.io/hk-web3-portfolio/" target="_blank">Main Portfolio</a>
+    <a class="btn" href="https://coderplayer66.github.io/due-diligence-agent/" target="_blank">Due Diligence Agent</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section>
+    <h2>1. Pipeline Architecture &amp; Inspection Rules</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Test Batch Size</div><div class="val">24 Images</div></div>
+      <div class="kpi"><div class="lbl">Binary PASS/FAIL Accuracy</div><div class="val">24/24 (100%)</div></div>
+      <div class="kpi"><div class="lbl">Confusion Matrix</div><div class="val">TP=12 · TN=12 · FP=0 · FN=0</div></div>
+      <div class="kpi"><div class="lbl">Camera Scale (YAML)</div><div class="val">10.0 px/mm</div></div>
+    </div>
+    <div class="grid"><div class='card'><h4>1. Preprocess</h4><p>Grayscale, 5x5 Gaussian blur, inverse binary threshold (220), Canny edges (50/150), and 5x5 morphology open/close.</p></div><div class='card'><h4>2. Part Localization</h4><p>Largest external contour &gt;= 10,000 px fills binary part mask and computes rotated minimum-area bounding box (minAreaRect).</p></div><div class='card'><h4>3. Measurement</h4><p>Converts rotated pixel dimensions and contour area into mm / mm^2 using calibrated scale (10.0 px/mm).</p></div><div class='card'><h4>4. Defect Detection</h4><p>Dark threshold (&lt;70) + aspect-ratio filter for black spots, HoughLinesP + aspect ratio for scratches, and convex hull deficit (&gt;=1.2%) for edge chips.</p></div><div class='card'><h4>5. Decision &amp; Export</h4><p>Evaluates L/W tolerance and cumulative defect limits from config.yaml; renders annotated PNGs and structured CSV quality reports.</p></div></div>
+    <details style="margin-top:1rem">
+      <summary style="cursor:pointer;font-weight:700;color:var(--navy)">Inspect <code>config/config.yaml</code> Decision Thresholds</summary>
+      <div class="table-wrap"><table><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody><tr><td><code>pixel_per_mm</code></td><td><code>10.0</code></td></tr><tr><td><code>length_min</code></td><td><code>25.0</code></td></tr><tr><td><code>length_max</code></td><td><code>65.0</code></td></tr><tr><td><code>width_min</code></td><td><code>20.0</code></td></tr><tr><td><code>width_max</code></td><td><code>45.0</code></td></tr><tr><td><code>max_black_spot_area</code></td><td><code>40.0</code></td></tr><tr><td><code>max_scratch_count</code></td><td><code>2</code></td></tr><tr><td><code>max_total_defect_area</code></td><td><code>120.0</code></td></tr><tr><td><code>min_part_area</code></td><td><code>10000</code></td></tr><tr><td><code>threshold_value</code></td><td><code>220</code></td></tr><tr><td><code>canny_low</code></td><td><code>50</code></td></tr><tr><td><code>canny_high</code></td><td><code>150</code></td></tr><tr><td><code>black_spot_threshold</code></td><td><code>70</code></td></tr><tr><td><code>black_spot_min_area</code></td><td><code>8</code></td></tr><tr><td><code>scratch_min_area</code></td><td><code>20</code></td></tr><tr><td><code>scratch_aspect_ratio</code></td><td><code>4.0</code></td></tr><tr><td><code>edge_missing_score_threshold</code></td><td><code>0.012</code></td></tr><tr><td><code>anomaly_score_threshold</code></td><td><code>0.05</code></td></tr></tbody></table></div>
+    </details>
+  </section>
+
+  <section id="gallery">
+    <h2>2. Visual Defect Detection Gallery (Input vs. Annotated Output)</h2>
+    <p style="color:var(--muted);margin-top:0">Curated pairs across all 3 synthetic part families (Washer, Metal Plate, PCB) and all 4 failure modes.</p>
+    <div class="gallery"><div class="sample-card">
+  <div class="sample-head">
+    <strong>Washer · Normal</strong>
+    <span class="badge pass">PASS</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/pass_000_none.png" alt="Input pass_000_none" loading="lazy" /><figcaption>Input: pass_000_none.png</figcaption></figure>
+    <figure><img src="assets/outputs/pass_000_none_result.png" alt="Result pass_000_none" loading="lazy" /><figcaption>Output: none</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>30.55 x 30.55 mm</code> · Reason: <code>within_tolerance</code></div>
+</div><div class="sample-card">
+  <div class="sample-head">
+    <strong>Metal Plate · Normal</strong>
+    <span class="badge pass">PASS</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/pass_001_none.png" alt="Input pass_001_none" loading="lazy" /><figcaption>Input: pass_001_none.png</figcaption></figure>
+    <figure><img src="assets/outputs/pass_001_none_result.png" alt="Result pass_001_none" loading="lazy" /><figcaption>Output: none</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>42.5 x 27.4 mm</code> · Reason: <code>within_tolerance</code></div>
+</div><div class="sample-card">
+  <div class="sample-head">
+    <strong>PCB · Normal</strong>
+    <span class="badge pass">PASS</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/pass_004_none.png" alt="Input pass_004_none" loading="lazy" /><figcaption>Input: pass_004_none.png</figcaption></figure>
+    <figure><img src="assets/outputs/pass_004_none_result.png" alt="Result pass_004_none" loading="lazy" /><figcaption>Output: none</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>37.6 x 27.6 mm</code> · Reason: <code>within_tolerance</code></div>
+</div><div class="sample-card">
+  <div class="sample-head">
+    <strong>Metal Plate · Black Spots</strong>
+    <span class="badge fail">FAIL</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/fail_001_black_spot.png" alt="Input fail_001_black_spot" loading="lazy" /><figcaption>Input: fail_001_black_spot.png</figcaption></figure>
+    <figure><img src="assets/outputs/fail_001_black_spot_result.png" alt="Result fail_001_black_spot" loading="lazy" /><figcaption>Output: black_spot</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>42.9 x 26.4 mm</code> · Reason: <code>black_spot_area_too_large(1215.5px); total_defect_area_too_large(1215.5px)</code></div>
+</div><div class="sample-card">
+  <div class="sample-head">
+    <strong>Washer · Edge Chip</strong>
+    <span class="badge fail">FAIL</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/fail_003_edge_chip.png" alt="Input fail_003_edge_chip" loading="lazy" /><figcaption>Input: fail_003_edge_chip.png</figcaption></figure>
+    <figure><img src="assets/outputs/fail_003_edge_chip_result.png" alt="Result fail_003_edge_chip" loading="lazy" /><figcaption>Output: edge_missing</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>29.46 x 29.04 mm</code> · Reason: <code>total_defect_area_too_large(2530.5px)</code></div>
+</div><div class="sample-card">
+  <div class="sample-head">
+    <strong>Metal Plate · Edge Chip</strong>
+    <span class="badge fail">FAIL</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/fail_004_edge_chip.png" alt="Input fail_004_edge_chip" loading="lazy" /><figcaption>Input: fail_004_edge_chip.png</figcaption></figure>
+    <figure><img src="assets/outputs/fail_004_edge_chip_result.png" alt="Result fail_004_edge_chip" loading="lazy" /><figcaption>Output: edge_missing</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>43.6 x 27.2 mm</code> · Reason: <code>total_defect_area_too_large(2569.0px)</code></div>
+</div><div class="sample-card">
+  <div class="sample-head">
+    <strong>Washer · Scratch</strong>
+    <span class="badge fail">FAIL</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/fail_010_scratch.png" alt="Input fail_010_scratch" loading="lazy" /><figcaption>Input: fail_010_scratch.png</figcaption></figure>
+    <figure><img src="assets/outputs/fail_010_scratch_result.png" alt="Result fail_010_scratch" loading="lazy" /><figcaption>Output: black_spot,scratch</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>29.8 x 29.8 mm</code> · Reason: <code>black_spot_area_too_large(1054.0px); total_defect_area_too_large(1481.9px)</code></div>
+</div><div class="sample-card">
+  <div class="sample-head">
+    <strong>PCB · Stain (caught via scratch/spot)</strong>
+    <span class="badge fail">FAIL</span>
+  </div>
+  <div class="pair">
+    <figure><img src="assets/inputs/fail_000_stain.png" alt="Input fail_000_stain" loading="lazy" /><figcaption>Input: fail_000_stain.png</figcaption></figure>
+    <figure><img src="assets/outputs/fail_000_stain_result.png" alt="Result fail_000_stain" loading="lazy" /><figcaption>Output: black_spot,scratch</figcaption></figure>
+  </div>
+  <div class="sample-meta">Dimensions: <code>37.6 x 27.6 mm</code> · Reason: <code>too_many_scratches(4); total_defect_area_too_large(536.1px)</code></div>
+</div></div>
+  </section>
+
+  <section id="benchmark">
+    <h2>3. 24-Sample Evaluation &amp; Honest Error Analysis</h2>
+    <div class="note">
+      <strong>Engineering Scope &amp; Limitations:</strong>
+      <ul style="margin:.35rem 0 0 1.2rem;padding:0">
+        <li><strong>Synthetic fixed-distance calibration:</strong> All 24/24 binary decisions match <code>data/labels.csv</code> on <code>640x480</code> Gaussian-noisy renders with uniform background and fixed <code>10.0 px/mm</code> scale; real factory deployment requires checkerboard perspective calibration and uneven-illumination normalization.</li>
+        <li><strong>Subtype overlap on irregular stains/scratches:</strong> Dark PCB stains (<code>fail_000_stain</code>) and scratches crossing inner holes (<code>fail_010_scratch</code>) trigger <code>FAIL</code> reliably, but activate overlapping <code>black_spot</code> + <code>scratch</code> tags under fixed dark thresholding (<code>70</code>) and <code>HoughLinesP</code>.</li>
+        <li><strong>Inner-hole masking boundary:</strong> <code>locate_part</code> fills the largest <code>RETR_EXTERNAL</code> contour to build <code>part_mask</code>, so inner-hole inspection in <code>detect_holes</code> is currently a structural stub unless switched to <code>RETR_CCOMP</code> hierarchy masking.</li>
+      </ul>
+    </div>
+    <div class="filter-bar">
+      <button class="fbtn active" onclick="filterRows('ALL', this)">All (24)</button>
+      <button class="fbtn" onclick="filterRows('PASS', this)">PASS (12)</button>
+      <button class="fbtn" onclick="filterRows('FAIL', this)">FAIL (12)</button>
+    </div>
+    <div class="table-wrap">
+      <table id="reportTable">
+        <thead><tr><th>Image</th><th>Truth</th><th>Pred</th><th>L x W (mm)</th><th>Area (mm^2)</th><th>Defects</th><th>Detected Types</th><th>Decision Reason</th></tr></thead>
+        <tbody><tr data-res='FAIL'><td><code>fail_000_stain.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>37.6 x 27.6</td><td>1037.59</td><td>5</td><td><code>black_spot,scratch</code></td><td class='reason'>too_many_scratches(4); total_defect_area_too_large(536.1px)</td></tr><tr data-res='FAIL'><td><code>fail_001_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>42.9 x 26.4</td><td>1132.38</td><td>4</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(1215.5px); total_defect_area_too_large(1215.5px)</td></tr><tr data-res='FAIL'><td><code>fail_002_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>30.55 x 30.55</td><td>733.64</td><td>3</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(591.0px); total_defect_area_too_large(591.0px)</td></tr><tr data-res='FAIL'><td><code>fail_003_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.46 x 29.04</td><td>653.3</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2530.5px)</td></tr><tr data-res='FAIL'><td><code>fail_004_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>43.6 x 27.2</td><td>1160.05</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2569.0px)</td></tr><tr data-res='FAIL'><td><code>fail_005_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>28.71 x 28.71</td><td>650.38</td><td>2</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(640.5px); total_defect_area_too_large(640.5px)</td></tr><tr data-res='FAIL'><td><code>fail_006_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>41.8 x 27.2</td><td>1111.13</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2564.5px)</td></tr><tr data-res='FAIL'><td><code>fail_007_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.46 x 29.04</td><td>653.3</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2531.0px)</td></tr><tr data-res='FAIL'><td><code>fail_008_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.98 x 29.91</td><td>705.38</td><td>2</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(746.0px); total_defect_area_too_large(746.0px)</td></tr><tr data-res='FAIL'><td><code>fail_009_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>28.71 x 28.71</td><td>650.38</td><td>3</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(378.0px); total_defect_area_too_large(378.0px)</td></tr><tr data-res='FAIL'><td><code>fail_010_scratch.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.8 x 29.8</td><td>696.19</td><td>3</td><td><code>black_spot,scratch</code></td><td class='reason'>black_spot_area_too_large(1054.0px); total_defect_area_too_large(1481.9px)</td></tr><tr data-res='FAIL'><td><code>fail_011_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.42 x 29.34</td><td>677.72</td><td>4</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(1138.0px); total_defect_area_too_large(1138.0px)</td></tr><tr data-res='PASS'><td><code>pass_000_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>30.55 x 30.55</td><td>733.64</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_001_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>42.5 x 27.4</td><td>1164.32</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_002_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>41.5 x 25.8</td><td>1070.52</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_003_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>29.13 x 29.13</td><td>668.08</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_004_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 x 27.6</td><td>1037.58</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_005_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 x 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_006_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>29.56 x 29.56</td><td>686.72</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_007_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 x 27.6</td><td>1037.58</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_008_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 x 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_009_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 x 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_010_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 x 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_011_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 x 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>4. Run Locally (Batch CLI, Streamlit UI &amp; Unit Tests)</h2>
+<pre><code>pip install -r requirements.txt
+python -m src.synthetic_data                 # generate 48 synthetic images + test split
+python -m src.main                           # batch-inspect data/test &amp; write CSV report
+streamlit run app.py                         # interactive upload + mask inspection UI
+python -m unittest discover -s tests -v      # run automated unit tests</code></pre>
+  </section>
+</main>
+<footer><a href="https://coderplayer66.github.io/hk-web3-portfolio/">Main Portfolio</a> · <a href="https://github.com/Coderplayer66/industrial-vision-qc">GitHub Repo</a></footer>
+<script>
+function filterRows(status, btn) {
+  document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#reportTable tbody tr').forEach(tr => {
+    tr.style.display = (status === 'ALL' || tr.dataset.res === status) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

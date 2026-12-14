@@ -1,0 +1,23 @@
+pixel_per_mm: 10.0
+
+length_min: 25.0
+length_max: 65.0
+width_min: 20.0
+width_max: 45.0
+
+max_black_spot_area: 40.0
+max_scratch_count: 2
+max_total_defect_area: 120.0
+
+min_part_area: 10000
+threshold_value: 220
+canny_low: 50
+canny_high: 150
+
+black_spot_threshold: 70
+black_spot_min_area: 8
+scratch_min_area: 20
+scratch_aspect_ratio: 4.0
+edge_missing_score_threshold: 0.012
+
+anomaly_score_threshold: 0.05

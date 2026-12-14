@@ -1,0 +1,25 @@
+image_name,timestamp,result,reason,length_mm,width_mm,area_mm2,defect_count,defect_types,output_image_path
+fail_000_stain.png,2026-06-02T18:58:54,FAIL,too_many_scratches(4); total_defect_area_too_large(536.1px),37.6,27.6,1037.59,5,"black_spot,scratch",outputs/images/fail_000_stain_result.png
+fail_001_black_spot.png,2026-06-02T18:58:54,FAIL,black_spot_area_too_large(1215.5px); total_defect_area_too_large(1215.5px),42.9,26.4,1132.38,4,black_spot,outputs/images/fail_001_black_spot_result.png
+fail_002_black_spot.png,2026-06-02T18:58:54,FAIL,black_spot_area_too_large(591.0px); total_defect_area_too_large(591.0px),30.55,30.55,733.64,3,black_spot,outputs/images/fail_002_black_spot_result.png
+fail_003_edge_chip.png,2026-06-02T18:58:54,FAIL,total_defect_area_too_large(2530.5px),29.46,29.04,653.3,1,edge_missing,outputs/images/fail_003_edge_chip_result.png
+fail_004_edge_chip.png,2026-06-02T18:58:54,FAIL,total_defect_area_too_large(2569.0px),43.6,27.2,1160.05,1,edge_missing,outputs/images/fail_004_edge_chip_result.png
+fail_005_black_spot.png,2026-06-02T18:58:54,FAIL,black_spot_area_too_large(640.5px); total_defect_area_too_large(640.5px),28.71,28.71,650.38,2,black_spot,outputs/images/fail_005_black_spot_result.png
+fail_006_edge_chip.png,2026-06-02T18:58:54,FAIL,total_defect_area_too_large(2564.5px),41.8,27.2,1111.13,1,edge_missing,outputs/images/fail_006_edge_chip_result.png
+fail_007_edge_chip.png,2026-06-02T18:58:54,FAIL,total_defect_area_too_large(2531.0px),29.46,29.04,653.3,1,edge_missing,outputs/images/fail_007_edge_chip_result.png
+fail_008_black_spot.png,2026-06-02T18:58:54,FAIL,black_spot_area_too_large(746.0px); total_defect_area_too_large(746.0px),29.98,29.91,705.38,2,black_spot,outputs/images/fail_008_black_spot_result.png
+fail_009_black_spot.png,2026-06-02T18:58:54,FAIL,black_spot_area_too_large(378.0px); total_defect_area_too_large(378.0px),28.71,28.71,650.38,3,black_spot,outputs/images/fail_009_black_spot_result.png
+fail_010_scratch.png,2026-06-02T18:58:54,FAIL,black_spot_area_too_large(1054.0px); total_defect_area_too_large(1481.9px),29.8,29.8,696.19,3,"black_spot,scratch",outputs/images/fail_010_scratch_result.png
+fail_011_black_spot.png,2026-06-02T18:58:54,FAIL,black_spot_area_too_large(1138.0px); total_defect_area_too_large(1138.0px),29.42,29.34,677.72,4,black_spot,outputs/images/fail_011_black_spot_result.png
+pass_000_none.png,2026-06-02T18:58:54,PASS,within_tolerance,30.55,30.55,733.64,0,none,outputs/images/pass_000_none_result.png
+pass_001_none.png,2026-06-02T18:58:54,PASS,within_tolerance,42.5,27.4,1164.32,0,none,outputs/images/pass_001_none_result.png
+pass_002_none.png,2026-06-02T18:58:54,PASS,within_tolerance,41.5,25.8,1070.52,0,none,outputs/images/pass_002_none_result.png
+pass_003_none.png,2026-06-02T18:58:54,PASS,within_tolerance,29.13,29.13,668.08,0,none,outputs/images/pass_003_none_result.png
+pass_004_none.png,2026-06-02T18:58:54,PASS,within_tolerance,37.6,27.6,1037.58,0,none,outputs/images/pass_004_none_result.png
+pass_005_none.png,2026-06-02T18:58:54,PASS,within_tolerance,37.6,27.6,1037.59,0,none,outputs/images/pass_005_none_result.png
+pass_006_none.png,2026-06-02T18:58:54,PASS,within_tolerance,29.56,29.56,686.72,0,none,outputs/images/pass_006_none_result.png
+pass_007_none.png,2026-06-02T18:58:54,PASS,within_tolerance,37.6,27.6,1037.58,0,none,outputs/images/pass_007_none_result.png
+pass_008_none.png,2026-06-02T18:58:54,PASS,within_tolerance,37.6,27.6,1037.59,0,none,outputs/images/pass_008_none_result.png
+pass_009_none.png,2026-06-02T18:58:54,PASS,within_tolerance,37.6,27.6,1037.59,0,none,outputs/images/pass_009_none_result.png
+pass_010_none.png,2026-06-02T18:58:54,PASS,within_tolerance,37.6,27.6,1037.59,0,none,outputs/images/pass_010_none_result.png
+pass_011_none.png,2026-06-02T18:58:54,PASS,within_tolerance,37.6,27.6,1037.59,0,none,outputs/images/pass_011_none_result.png
