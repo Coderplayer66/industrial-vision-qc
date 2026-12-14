@@ -1,0 +1,6 @@
+config_id,configuration,pit_peak_th,lip_peak_th,rim_area_th,rim_rough_th,n_images,tp,tn,fp,fn,accuracy_pct,precision_pct,recall_pct,f1_pct,false_positive_rate_pct,avg_latency_ms
+C1_High_Recall,C1. High Recall (Safety-First),58.0,68.0,11,90,800,494,203,66,37,87.12,88.21,93.03,90.56,24.54,10.24
+C2_Balanced_Default,C2. Balanced Default (Production),68.0,78.0,15,110,800,484,211,58,47,86.88,89.3,91.15,90.21,21.56,10.24
+C3_High_Precision,C3. High Precision (Low Chatter FP),78.0,88.0,22,135,800,459,224,45,72,85.38,91.07,86.44,88.7,16.73,10.24
+C4_Major_Defects,C4. Strict (Severe Cavities Only),90.0,98.0,32,165,800,427,233,36,104,82.5,92.22,80.41,85.92,13.38,10.24
+A1_No_Rim_Ablation,A1. Ablation: Flange + Lip Only (No Rim),68.0,78.0,Disabled,Disabled,800,413,257,12,118,83.75,97.18,77.78,86.4,4.46,10.24

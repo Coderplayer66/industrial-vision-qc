@@ -256,9 +256,9 @@ def detect_defects(
     diagnostics = {
         "polar_vis": polar_vis,
         "residual_vis": residual_vis,
-        "pit_peak": round(pit_peak_max, 1),
-        "lip_peak": round(lip_peak_max, 1),
-        "rim_area_px": round(rim_total_area, 1),
+        "pit_peak": round(pit_peak_max, 4),
+        "lip_peak": round(lip_peak_max, 4),
+        "rim_area_px": round(rim_total_area, 4),
         "rim_roughness_px": rim_roughness_px,
     }
     return defects, annotated, diagnostics
