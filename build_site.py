@@ -211,7 +211,7 @@ def main() -> None:
       <ul style="margin:.35rem 0 0 1.2rem;padding:0">
         <li><strong>Synthetic fixed-distance calibration:</strong> All 24/24 binary decisions match <code>data/labels.csv</code> on <code>640x480</code> Gaussian-noisy renders with uniform background and fixed <code>10.0 px/mm</code> scale; real factory deployment requires checkerboard perspective calibration and uneven-illumination normalization.</li>
         <li><strong>Subtype overlap on irregular stains/scratches:</strong> Dark PCB stains (<code>fail_000_stain</code>) and scratches crossing inner holes (<code>fail_010_scratch</code>) trigger <code>FAIL</code> reliably, but activate overlapping <code>black_spot</code> + <code>scratch</code> tags under fixed dark thresholding (<code>70</code>) and <code>HoughLinesP</code>.</li>
-        <li><strong>Inner-hole masking boundary:</strong> <code>locate_part</code> fills the largest <code>RETR_EXTERNAL</code> contour to build <code>part_mask</code>, so inner-hole inspection in <code>detect_holes</code> is currently a structural stub unless switched to <code>RETR_CCOMP</code> hierarchy masking.</li>
+        <li><strong>Inner-hole masking:</strong> <code>locate_part</code> uses <code>RETR_CCOMP</code> hierarchy masking to preserve inner holes for <code>detect_holes</code> (verifying 4 holes on metal plates and 1 center hole on washers) while excluding empty hole interiors from surface defect scans.</li>
       </ul>
     </div>
     <div class="filter-bar">

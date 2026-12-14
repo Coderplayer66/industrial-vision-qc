@@ -61,9 +61,22 @@ class TestIndustrialVisionQC(unittest.TestCase):
         self.assertEqual(dec["result"], "PASS")
         self.assertEqual(dec["reason"], "within_tolerance")
         self.assertEqual(len(defects), 0)
+        self.assertEqual(meas["hole_count"], 4)
         self.assertGreater(meas["area_mm2"], 1000.0)
         self.assertAlmostEqual(meas["length_mm"], 42.0, delta=0.8)
         self.assertAlmostEqual(meas["width_mm"], 26.0, delta=0.8)
+
+    def test_clean_washer_detects_center_hole(self) -> None:
+        img = np.full((480, 640, 3), 245, dtype=np.uint8)
+        cv2.circle(img, (320, 240), 145, (175, 181, 185), -1)
+        cv2.circle(img, (320, 240), 145, (105, 110, 115), 3)
+        cv2.circle(img, (320, 240), 58, (245, 245, 245), -1)
+        cv2.circle(img, (320, 240), 58, (105, 110, 115), 2)
+        meas, defects, dec = _run_pipeline(img)
+        self.assertEqual(dec["result"], "PASS")
+        self.assertEqual(len(defects), 0)
+        self.assertEqual(meas["hole_count"], 1)
+        self.assertAlmostEqual(meas["hole_diameters_mm"][0], 11.6, delta=0.8)
 
     def test_black_spot_fails_area_check(self) -> None:
         img = _make_clean_plate()
