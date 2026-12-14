@@ -34,7 +34,6 @@ REPORT_PATH = ROOT / "outputs" / "reports" / "inspection_report.csv"
 REPO_URL = "https://github.com/Coderplayer66/industrial-vision-qc"
 PORTFOLIO_URL = "https://coderplayer66.github.io/hk-web3-portfolio/"
 DD_AGENT_URL = "https://coderplayer66.github.io/due-diligence-agent/"
-TICKET_AGENT_URL = "https://github.com/Coderplayer66/ticket-agent"
 
 STEP_DEMOS = [
     ("fail_001_black_spot", "Metal Plate · Black Spots (4 detected, 4 inner holes preserved)"),
@@ -343,7 +342,6 @@ def main() -> None:
       <a class="nav-pill" href="{PORTFOLIO_URL}">Web3 &amp; RWA Hub</a>
       <a class="nav-pill" href="{DD_AGENT_URL}">Due Diligence Agent</a>
       <a class="nav-pill current" href="#">Industrial Vision QC</a>
-      <a class="nav-pill" href="{TICKET_AGENT_URL}" target="_blank">Ticket Agent</a>
       <a class="nav-cta" href="{REPO_URL}" target="_blank">GitHub Repo ↗</a>
     </div>
   </div>
@@ -473,7 +471,7 @@ streamlit run app.py                         # launch interactive Streamlit insp
 python -m unittest discover -s tests -v      # run 6 automated unit tests</code></pre>
   </section>
 
-  <footer><a href="{PORTFOLIO_URL}">Web3 &amp; RWA Hub</a> · <a href="{DD_AGENT_URL}">Due Diligence Agent</a> · <a href="{TICKET_AGENT_URL}" target="_blank">Ticket Agent</a> · <a href="{REPO_URL}" target="_blank">GitHub Source</a></footer>
+  <footer><a href="{PORTFOLIO_URL}">Web3 &amp; RWA Hub</a> · <a href="{DD_AGENT_URL}">Due Diligence Agent</a> · <a href="{REPO_URL}" target="_blank">GitHub Source</a></footer>
 </div>
 
 <div id="lb" class="lb" onclick="if(event.target===this)this.classList.remove('open')">
