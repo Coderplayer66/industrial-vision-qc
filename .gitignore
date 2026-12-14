@@ -5,7 +5,6 @@ __pycache__/
 .env
 data/normal/
 data/defective/
-data/test/
 data/raw/
 outputs/images/
 outputs/logs/

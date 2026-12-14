@@ -1,37 +1,44 @@
-"""PASS / FAIL decision rules."""
+"""PASS / FAIL decision rules for real metal casting inspection."""
 
 from __future__ import annotations
 
 from collections import Counter
 
 
-def make_decision(measurement: dict, defects: list[dict], config: dict, anomaly_score: float | None = None) -> dict:
+def make_decision(
+    measurement: dict,
+    defects: list[dict],
+    config: dict,
+    diagnostics: dict | None = None,
+) -> dict:
+    """Evaluate dimensional bounds and polar AOI defect findings against YAML rules."""
     reasons: list[str] = []
-    length = float(measurement.get("length_mm", 0))
-    width = float(measurement.get("width_mm", 0))
 
-    if not (float(config["length_min"]) <= length <= float(config["length_max"])):
-        reasons.append(f"length_out_of_tolerance({length:.2f}mm)")
-    if not (float(config["width_min"]) <= width <= float(config["width_max"])):
-        reasons.append(f"width_out_of_tolerance({width:.2f}mm)")
+    outer_d = float(measurement.get("outer_diameter_mm", 0.0))
+    cav_d = float(measurement.get("cavity_diameter_mm", 0.0))
 
-    black_spot_area = sum(d["area"] for d in defects if d["type"] == "black_spot")
-    scratch_count = sum(1 for d in defects if d["type"] == "scratch")
-    total_defect_area = sum(float(d["area"]) for d in defects)
+    if outer_d <= 0.0:
+        reasons.append("part_not_localized")
+    else:
+        if not (float(config.get("outer_diameter_min_mm", 75.0)) <= outer_d <= float(config.get("outer_diameter_max_mm", 122.0))):
+            reasons.append(f"outer_diameter_out_of_tolerance({outer_d:.1f}mm)")
+        if not (float(config.get("cavity_diameter_min_mm", 45.0)) <= cav_d <= float(config.get("cavity_diameter_max_mm", 82.0))):
+            reasons.append(f"cavity_diameter_out_of_tolerance({cav_d:.1f}mm)")
 
-    if black_spot_area > float(config.get("max_black_spot_area", 40)):
-        reasons.append(f"black_spot_area_too_large({black_spot_area:.1f}px)")
-    if scratch_count > int(config.get("max_scratch_count", 2)):
-        reasons.append(f"too_many_scratches({scratch_count})")
-    if total_defect_area > float(config.get("max_total_defect_area", 120)):
-        reasons.append(f"total_defect_area_too_large({total_defect_area:.1f}px)")
+    counts = Counter(d["type"] for d in defects)
+    if counts.get("pinhole_blowhole", 0) > 0:
+        peak = diagnostics.get("pit_peak", 0.0) if diagnostics else max(d["score"] for d in defects if d["type"] == "pinhole_blowhole")
+        reasons.append(f"pinhole_blowhole(n={counts['pinhole_blowhole']},peak={peak:.1f})")
+    if counts.get("lip_cavity", 0) > 0:
+        peak = diagnostics.get("lip_peak", 0.0) if diagnostics else max(d["score"] for d in defects if d["type"] == "lip_cavity")
+        reasons.append(f"lip_cavity(n={counts['lip_cavity']},peak={peak:.1f})")
+    if counts.get("rim_burr", 0) > 0:
+        rim_a = diagnostics.get("rim_area_px", 0.0) if diagnostics else 0.0
+        rough = diagnostics.get("rim_roughness_px", 0) if diagnostics else 0
+        reasons.append(f"rim_burr_or_roughness(area={rim_a:.1f}px,grad={rough})")
 
-    if anomaly_score is not None and anomaly_score > float(config.get("anomaly_score_threshold", 0.05)):
-        reasons.append(f"anomaly_score_too_high({anomaly_score:.3f})")
-
-    defect_summary = dict(Counter(d["type"] for d in defects))
     return {
         "result": "FAIL" if reasons else "PASS",
         "reason": "; ".join(reasons) if reasons else "within_tolerance",
-        "defect_summary": defect_summary,
+        "defect_summary": dict(counts),
     }

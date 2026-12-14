@@ -1,4 +1,4 @@
-"""Batch inspection entry point for the industrial vision QC prototype."""
+"""Batch inspection entry point for real metal casting quality control."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def load_config(config_path: Path = CONFIG_PATH) -> dict:
         return yaml.safe_load(file)
 
 
-def inspect_image(image_path: Path, config: dict, output_dir: Path = OUTPUT_IMAGE_DIR) -> dict:
+def inspect_image(image_path: Path, config: dict, output_dir: Path | None = OUTPUT_IMAGE_DIR) -> dict:
     image = cv2.imread(str(image_path))
     if image is None:
         raise FileNotFoundError(f"Cannot read image: {image_path}")
@@ -35,20 +35,21 @@ def inspect_image(image_path: Path, config: dict, output_dir: Path = OUTPUT_IMAG
     preprocessed = preprocess_image(image, config)
     localization = locate_part(image, preprocessed, config)
     measurement = measure_part(localization, config)
-    defects, annotated = detect_defects(image, preprocessed, localization, config)
-    decision = make_decision(measurement, defects, config)
+    defects, annotated, diagnostics = detect_defects(image, preprocessed, localization, config)
+    decision = make_decision(measurement, defects, config, diagnostics)
 
-    status_color = (0, 180, 0) if decision["result"] == "PASS" else (0, 0, 255)
-    cv2.putText(annotated, decision["result"], (24, 42), cv2.FONT_HERSHEY_SIMPLEX, 1.2, status_color, 3)
+    status_color = (0, 175, 0) if decision["result"] == "PASS" else (0, 0, 235)
+    cv2.putText(annotated, decision["result"], (20, 38), cv2.FONT_HERSHEY_SIMPLEX, 1.1, status_color, 3, cv2.LINE_AA)
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / f"{image_path.stem}_result.png"
-    cv2.imwrite(str(output_path), annotated)
-
-    try:
-        rel_output_path = str(output_path.relative_to(PROJECT_ROOT))
-    except ValueError:
-        rel_output_path = str(output_path)
+    rel_output_path = ""
+    if output_dir is not None:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / f"{image_path.stem}_result.png"
+        cv2.imwrite(str(output_path), annotated)
+        try:
+            rel_output_path = str(output_path.relative_to(PROJECT_ROOT))
+        except ValueError:
+            rel_output_path = str(output_path)
 
     return {
         "image_name": image_path.name,
@@ -56,6 +57,7 @@ def inspect_image(image_path: Path, config: dict, output_dir: Path = OUTPUT_IMAG
         "localization": localization,
         "measurement": measurement,
         "defects": defects,
+        "diagnostics": diagnostics,
         "decision": decision,
         "annotated_image": annotated,
         "output_image_path": rel_output_path,
@@ -68,7 +70,7 @@ def batch_inspect(test_dir: Path = TEST_DIR, config_path: Path = CONFIG_PATH) ->
         path for path in test_dir.iterdir() if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".bmp"}
     )
     if not image_paths:
-        raise RuntimeError(f"No test images found in {test_dir}. Run: python -m src.synthetic_data")
+        raise RuntimeError(f"No real casting images found in {test_dir}.")
 
     rows = []
     for image_path in image_paths:
@@ -80,6 +82,7 @@ def batch_inspect(test_dir: Path = TEST_DIR, config_path: Path = CONFIG_PATH) ->
                 result["defects"],
                 result["decision"],
                 result["output_image_path"],
+                result["diagnostics"],
             )
         )
 

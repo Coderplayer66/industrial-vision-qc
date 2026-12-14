@@ -1,8 +1,8 @@
 """Build the static GitHub Pages showcase (docs/index.html) for industrial-vision-qc.
 
-Exports intermediate OpenCV pipeline masks (gray, binary, edges, closed, annotated)
-via src/preprocess.py, src/localization.py, and src/defect_detection.py, then writes
-a single-file static showcase matching the unified portfolio design system.
+Exports real metal casting input samples, annotated AOI results, and 6-stage OpenCV
+intermediate visuals (Original, CLAHE, Cavity Mask, Polar Unwrap, Rotational Residual
+Heatmap, AOI Verdict), then writes docs/index.html matching the unified portfolio design.
 
 Usage:
     python3 build_site.py
@@ -12,72 +12,79 @@ from __future__ import annotations
 
 import csv
 import html
+import json
+import shutil
 from collections import Counter
 from pathlib import Path
 
 import cv2
 import yaml
 
-from src.decision import make_decision
-from src.defect_detection import detect_defects
-from src.localization import locate_part
-from src.measurement import measure_part
-from src.preprocess import preprocess_image
+from src.main import inspect_image
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
+IN_DIR = DOCS / "assets" / "inputs"
+OUT_DIR = DOCS / "assets" / "outputs"
 STEPS_DIR = DOCS / "assets" / "steps"
+TEST_DIR = ROOT / "data" / "test"
 CONFIG_PATH = ROOT / "config" / "config.yaml"
 LABELS_PATH = ROOT / "data" / "labels.csv"
 REPORT_PATH = ROOT / "outputs" / "reports" / "inspection_report.csv"
+FULL_BENCH_PATH = ROOT / "outputs" / "reports" / "full_heldout_benchmark.json"
 
 REPO_URL = "https://github.com/Coderplayer66/industrial-vision-qc"
 PORTFOLIO_URL = "https://coderplayer66.github.io/hk-web3-portfolio/"
 DD_AGENT_URL = "https://coderplayer66.github.io/due-diligence-agent/"
 
 STEP_DEMOS = [
-    ("fail_001_black_spot", "Metal Plate · Black Spots (4 detected, 4 inner holes preserved)"),
-    ("fail_010_scratch", "Washer · Diagonal Scratch (3 boxes, cross-hole overlap)"),
-    ("fail_003_edge_chip", "Washer · Edge Chip (Convex hull deficit, 1 center hole preserved)"),
+    ("cast_def_0_4708.jpeg", "Flange Blowhole · Single 2-mm Cavity at 2 o'clock"),
+    ("cast_def_0_4971.jpeg", "Multi-Defect · Flange Pinhole + Outer Rim Flash Burrs"),
+    ("cast_def_0_8129.jpeg", "Rim Flash & Lip Pit · Heavy Perimeter Burrs + Inner Cavity"),
 ]
 
 GALLERY_SAMPLES = [
-    ("pass_000_none", "Washer · Normal", "Washer", "PASS"),
-    ("pass_001_none", "Metal Plate · Normal", "Metal Plate", "PASS"),
-    ("pass_004_none", "PCB · Normal", "PCB", "PASS"),
-    ("fail_001_black_spot", "Metal Plate · Black Spots", "Metal Plate", "FAIL"),
-    ("fail_003_edge_chip", "Washer · Edge Chip", "Washer", "FAIL"),
-    ("fail_004_edge_chip", "Metal Plate · Edge Chip", "Metal Plate", "FAIL"),
-    ("fail_010_scratch", "Washer · Scratch", "Washer", "FAIL"),
-    ("fail_000_stain", "PCB · Dark Stain", "PCB", "FAIL"),
+    ("cast_ok_0_661.jpeg", "Impeller #661 · Bright Fixture", "PASS", "clean"),
+    ("cast_ok_0_645.jpeg", "Impeller #645 · Grey Fixture", "PASS", "clean"),
+    ("cast_ok_0_8079.jpeg", "Impeller #8079 · Close-Up", "PASS", "clean"),
+    ("cast_def_0_4708.jpeg", "Impeller #4708 · Flange Blowhole", "FAIL", "pinhole_blowhole"),
+    ("cast_def_0_5302.jpeg", "Impeller #5302 · Shrinkage Pinhole", "FAIL", "pinhole_blowhole"),
+    ("cast_def_0_7126.jpeg", "Impeller #7126 · Inner-Flange Cavity", "FAIL", "pinhole_blowhole"),
+    ("cast_def_0_4971.jpeg", "Impeller #4971 · Pinhole + Rim Burrs", "FAIL", "rim_burr"),
+    ("cast_def_0_8129.jpeg", "Impeller #8129 · Rim Flash + Lip Pit", "FAIL", "lip_cavity"),
 ]
 
 
-def export_pipeline_steps(config: dict) -> None:
-    """Export real intermediate OpenCV stage PNGs for key samples."""
-    STEPS_DIR.mkdir(parents=True, exist_ok=True)
-    for stem, _ in STEP_DEMOS:
-        src_img = DOCS / "assets" / "inputs" / f"{stem}.png"
-        if not src_img.exists():
-            continue
-        image = cv2.imread(str(src_img))
-        prep = preprocess_image(image, config)
-        loc = locate_part(image, prep, config)
-        meas = measure_part(loc, config)
-        defects, annotated = detect_defects(image, prep, loc, config)
-        dec = make_decision(meas, defects, config)
-        status_color = (0, 180, 0) if dec["result"] == "PASS" else (0, 0, 255)
-        cv2.putText(annotated, dec["result"], (24, 42), cv2.FONT_HERSHEY_SIMPLEX, 1.2, status_color, 3)
+def export_real_casting_assets(config: dict) -> None:
+    """Copy real gallery inputs and export annotated AOI + 6-stage pipeline PNGs."""
+    for directory in (IN_DIR, OUT_DIR, STEPS_DIR):
+        directory.mkdir(parents=True, exist_ok=True)
 
-        for key in ["gray", "binary", "edges", "closed"]:
-            cv2.imwrite(str(STEPS_DIR / f"{stem}_{key}.png"), prep[key])
-        cv2.imwrite(str(STEPS_DIR / f"{stem}_annotated.png"), annotated)
+    needed = {name for name, _, _, _ in GALLERY_SAMPLES} | {name for name, _ in STEP_DEMOS}
+    for fname in sorted(needed):
+        src = TEST_DIR / fname
+        if not src.exists():
+            raise FileNotFoundError(f"Missing real casting image: {src}")
+        shutil.copy2(src, IN_DIR / fname)
+        res = inspect_image(src, config, output_dir=OUT_DIR)
+
+        if any(fname == s for s, _ in STEP_DEMOS):
+            stem = Path(fname).stem
+            prep = res["preprocessed"]
+            diag = res["diagnostics"]
+            cv2.imwrite(str(STEPS_DIR / f"{stem}_clahe.png"), prep["clahe"])
+            cv2.imwrite(str(STEPS_DIR / f"{stem}_cavity.png"), prep["closed"])
+            cv2.imwrite(str(STEPS_DIR / f"{stem}_polar.png"), diag["polar_vis"])
+            cv2.imwrite(str(STEPS_DIR / f"{stem}_residual.png"), diag["residual_vis"])
+            cv2.imwrite(str(STEPS_DIR / f"{stem}_annotated.png"), res["annotated_image"])
 
 
 def main() -> None:
     DOCS.mkdir(parents=True, exist_ok=True)
     config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
-    export_pipeline_steps(config)
+    export_real_casting_assets(config)
+
+    full_bench = json.loads(FULL_BENCH_PATH.read_text(encoding="utf-8"))
 
     with LABELS_PATH.open(encoding="utf-8", newline="") as f:
         truth_map = {r["image_name"]: r["label"] for r in csv.DictReader(f)}
@@ -91,36 +98,42 @@ def main() -> None:
     tn = sum(1 for r in report_rows if truth_map.get(r["image_name"]) == "PASS" and r["result"] == "PASS")
     fp = sum(1 for r in report_rows if truth_map.get(r["image_name"]) == "PASS" and r["result"] == "FAIL")
     fn = sum(1 for r in report_rows if truth_map.get(r["image_name"]) == "FAIL" and r["result"] == "PASS")
-    acc_pct = ((tp + tn) / total * 100.0) if total else 0.0
+    repo_acc = ((tp + tn) / total * 100.0) if total else 0.0
 
-    type_counts = Counter(r["defect_types"] for r in report_rows)
+    # Defect tag distribution across the 60-image committed real split
+    tag_counts = Counter()
+    for r in report_rows:
+        if r["defect_types"] == "none":
+            tag_counts["none (PASS)"] += 1
+        else:
+            for t in r["defect_types"].split(","):
+                tag_counts[t.strip()] += 1
     dist_bars = []
-    for dtype, cnt in type_counts.most_common():
+    for dtype, cnt in tag_counts.most_common():
         pct = cnt / total * 100.0 if total else 0.0
-        color = "#10b981" if dtype == "none" else "#ef4444"
+        color = "#10b981" if dtype.startswith("none") else "#ef4444"
         dist_bars.append(
             f"<div class='bar-row'>"
             f"<div class='bar-meta'><code>{html.escape(dtype)}</code><span>{cnt} / {total} ({pct:.1f}%)</span></div>"
-            f"<div class='bar-track'><div class='bar-fill' style='width:{pct:.1f}%;background:{color}'></div></div>"
+            f"<div class='bar-track'><div class='bar-fill' style='width:{min(pct, 100.0):.1f}%;background:{color}'></div></div>"
             f"</div>"
         )
 
+    # Interactive 6-stage real-casting AOI pipeline strips
     step_tabs = []
     step_panels = []
-    for idx, (stem, label) in enumerate(STEP_DEMOS):
+    for idx, (fname, label) in enumerate(STEP_DEMOS):
+        stem = Path(fname).stem
         act = " active" if idx == 0 else ""
-        step_tabs.append(
-            f"<button class='tab-btn{act}' onclick='showStepDemo({idx}, this)'>"
-            f"{html.escape(label.split(' · ')[0])}: {html.escape(label.split(' · ')[1].split(' (')[0])}"
-            f"</button>"
-        )
+        short_lbl = label.split(" · ")[0]
+        step_tabs.append(f"<button class='tab-btn{act}' onclick='showStepDemo({idx}, this)'>{html.escape(short_lbl)}</button>")
         frames = [
-            ("1. Original", f"assets/inputs/{stem}.png", "640×480 BGR"),
-            ("2. Grayscale + Blur", f"assets/steps/{stem}_gray.png", "Gaussian 5×5"),
-            ("3. Binary Inv", f"assets/steps/{stem}_binary.png", f"Thresh {config.get('threshold_value', 220)}"),
-            ("4. Canny Edges", f"assets/steps/{stem}_edges.png", f"{config.get('canny_low', 50)}/{config.get('canny_high', 150)}"),
-            ("5. Morph Close", f"assets/steps/{stem}_closed.png", "5×5 Open+Close"),
-            ("6. Verdict", f"assets/steps/{stem}_annotated.png", "BBoxes + PASS/FAIL"),
+            ("1. Real Input", f"assets/inputs/{fname}", "512×512 Factory Photo"),
+            ("2. CLAHE Norm", f"assets/steps/{stem}_clahe.png", "Illumination Norm"),
+            ("3. Cavity Mask", f"assets/steps/{stem}_cavity.png", "Inner Anchor"),
+            ("4. Polar Unwrap", f"assets/steps/{stem}_polar.png", "360° × r (Dual-Center)"),
+            ("5. Residual Map", f"assets/steps/{stem}_residual.png", "Angular-Bg Subtracted"),
+            ("6. AOI Verdict", f"assets/steps/{stem}_annotated.png", "Cartesian BBoxes"),
         ]
         frame_cards = "".join(
             f"<div class='step-frame'>"
@@ -132,34 +145,36 @@ def main() -> None:
         )
         step_panels.append(
             f"<div class='step-panel{act}' data-step='{idx}'>"
-            f"<div class='step-caption'>{html.escape(label)}</div>"
+            f"<div class='step-caption'>{html.escape(label)} (<code>{html.escape(fname)}</code>)</div>"
             f"<div class='step-strip'>{frame_cards}</div>"
             f"</div>"
         )
 
+    # Visual Defect Inspection Gallery (real casting photos)
     gallery_cards = []
-    for stem, caption, part_type, expected in GALLERY_SAMPLES:
-        fname = f"{stem}.png"
+    for fname, caption, expected, defect_cat in GALLERY_SAMPLES:
+        stem = Path(fname).stem
         r = row_by_name.get(fname, {})
         verdict = r.get("result", expected)
         badge_cls = "pass" if verdict == "PASS" else "fail"
-        dims = f"{r.get('length_mm', '-')} × {r.get('width_mm', '-')} mm"
+        diam = f"OD {r.get('outer_diameter_mm', '-')} mm"
         defects = r.get("defect_types", "none")
         reason = r.get("reason", "")
         in_src = f"assets/inputs/{fname}"
         out_src = f"assets/outputs/{stem}_result.png"
+        cat_label = "Normal Casting" if expected == "PASS" else "Defective Casting"
         gallery_cards.append(
-            f"""<article class="gcard" data-verdict="{html.escape(verdict)}" data-part="{html.escape(part_type)}">
+            f"""<article class="gcard" data-verdict="{html.escape(verdict)}" data-defect="{html.escape(defects)}">
   <div class="ghead">
-    <div><div class="gpart">{html.escape(part_type)}</div><strong>{html.escape(caption)}</strong></div>
+    <div><div class="gpart">{html.escape(cat_label)}</div><strong>{html.escape(caption)}</strong></div>
     <span class="badge {badge_cls}">{html.escape(verdict)}</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('{html.escape(in_src)}','{html.escape(out_src)}','{html.escape(caption)}','{html.escape(dims)} · {html.escape(reason)}')">
+  <div class="gimg-wrap" onclick="openLightbox('{html.escape(in_src)}','{html.escape(out_src)}','{html.escape(caption)}','{html.escape(diam)} · {html.escape(reason)}')">
     <img src="{html.escape(out_src)}" data-in="{html.escape(in_src)}" data-out="{html.escape(out_src)}" data-mode="out" alt="{html.escape(caption)}" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>{html.escape(dims)}</code> · Defects: <code>{html.escape(defects)}</code></div>
+    <div class="gmeta"><code>{html.escape(diam)}</code> · <code>{html.escape(defects)}</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
 </article>"""
@@ -176,14 +191,16 @@ def main() -> None:
         truth = truth_map.get(img_name, "-")
         pred = r["result"]
         b_cls = "pass" if pred == "PASS" else "fail"
+        match_tag = "OK" if truth == pred else ("FP" if pred == "FAIL" else "FN")
+        row_cls = "" if truth == pred else " class='err-row'"
         table_rows.append(
-            f"<tr data-res='{html.escape(pred)}'>"
+            f"<tr data-res='{html.escape(pred)}' data-match='{match_tag}'{row_cls}>"
             f"<td><code>{html.escape(img_name)}</code></td>"
             f"<td>{html.escape(truth)}</td>"
             f"<td><span class='badge {b_cls}'>{html.escape(pred)}</span></td>"
-            f"<td>{html.escape(r['length_mm'])} × {html.escape(r['width_mm'])}</td>"
-            f"<td>{html.escape(r['area_mm2'])}</td>"
-            f"<td>{html.escape(r['defect_count'])}</td>"
+            f"<td>{html.escape(r['outer_diameter_mm'])} / {html.escape(r['cavity_diameter_mm'])}</td>"
+            f"<td>{html.escape(r['pit_peak'])} / {html.escape(r['lip_peak'])}</td>"
+            f"<td>{html.escape(r['rim_area_px'])} / {html.escape(r['rim_roughness_px'])}</td>"
             f"<td><code>{html.escape(r['defect_types'])}</code></td>"
             f"<td class='reason'>{html.escape(r['reason'])}</td>"
             "</tr>"
@@ -194,13 +211,14 @@ def main() -> None:
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Industrial Vision QC — Rule-Based OpenCV Inspection Prototype</title>
+<title>Industrial Vision QC — Real Metal Casting OpenCV AOI</title>
 <style>
   :root {{
     --bg:#f8fafc; --surface:#ffffff; --subtle:#f1f5f9;
     --ink:#0f172a; --muted:#475569; --faint:#64748b;
     --accent:#0284c7; --accent-dark:#0369a1; --accent-soft:#e0f2fe;
     --border:#e2e8f0; --pass-bg:#dcfce7; --pass-fg:#166534; --fail-bg:#fee2e2; --fail-fg:#991b1b;
+    --warn-bg:#fef3c7; --warn-fg:#92400e;
     --shadow:0 1px 3px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.04);
   }}
   * {{ box-sizing:border-box; }}
@@ -241,11 +259,11 @@ def main() -> None:
   .hkpi .l {{ font-size:.73rem; color:var(--faint); font-weight:600; }}
 
   .slider-box {{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:.85rem; box-shadow:var(--shadow); }}
-  .compare-stage {{ position:relative; width:100%; aspect-ratio:4/3; overflow:hidden; border-radius:10px; border:1px solid var(--border); background:#f1f5f9; user-select:none; }}
-  .compare-stage img {{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }}
+  .compare-stage {{ position:relative; width:100%; aspect-ratio:1/1; max-height:420px; margin:0 auto; overflow:hidden; border-radius:10px; border:1px solid var(--border); background:#0f172a; user-select:none; }}
+  .compare-stage img {{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block; }}
   .compare-after {{ clip-path:inset(0 0 0 50%); }}
   .compare-divider {{ position:absolute; top:0; bottom:0; left:50%; width:2px; background:var(--accent); pointer-events:none; box-shadow:0 0 0 1px rgba(255,255,255,.7); }}
-  .compare-tag {{ position:absolute; top:10px; padding:.18rem .55rem; border-radius:6px; font-size:.73rem; font-weight:700; background:rgba(15,23,42,.75); color:#fff; pointer-events:none; }}
+  .compare-tag {{ position:absolute; top:10px; padding:.18rem .55rem; border-radius:6px; font-size:.73rem; font-weight:700; background:rgba(15,23,42,.78); color:#fff; pointer-events:none; }}
   .compare-tag.left {{ left:10px; }}
   .compare-tag.right {{ right:10px; }}
   .slider-controls {{ display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-top:.65rem; flex-wrap:wrap; }}
@@ -271,22 +289,22 @@ def main() -> None:
   @media (max-width:920px) {{ .step-strip {{ grid-template-columns:repeat(3,1fr); }} }}
   @media (max-width:520px) {{ .step-strip {{ grid-template-columns:repeat(2,1fr); }} }}
   .step-frame {{ background:var(--subtle); border:1px solid var(--border); border-radius:9px; padding:.45rem; text-align:center; }}
-  .step-frame img {{ width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:6px; border:1px solid var(--border); display:block; }}
+  .step-frame img {{ width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:6px; border:1px solid var(--border); display:block; background:#0f172a; }}
   .sf-title {{ font-size:.78rem; font-weight:700; margin-top:.35rem; }}
   .sf-sub {{ font-family:ui-monospace,Menlo,monospace; font-size:.7rem; color:var(--faint); }}
 
   /* Curated Gallery (Clean Flip + Lightbox) */
-  .gallery-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:1rem; }}
+  .gallery-grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(255px,1fr)); gap:1rem; }}
   .gcard {{ border:1px solid var(--border); border-radius:12px; background:#fcfcfd; overflow:hidden; display:flex; flex-direction:column; transition:transform .15s, box-shadow .15s; }}
   .gcard:hover {{ transform:translateY(-2px); box-shadow:var(--shadow); }}
   .ghead {{ padding:.75rem .9rem; display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; }}
   .gpart {{ font-size:.7rem; font-weight:700; text-transform:uppercase; color:var(--faint); }}
-  .gimg-wrap {{ position:relative; cursor:zoom-in; background:var(--subtle); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }}
-  .gimg-wrap img {{ width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }}
-  .zoom-hint {{ position:absolute; bottom:8px; right:8px; background:rgba(15,23,42,.72); color:#fff; font-size:.69rem; padding:.14rem .45rem; border-radius:5px; opacity:0; transition:opacity .15s; }}
+  .gimg-wrap {{ position:relative; cursor:zoom-in; background:#0f172a; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }}
+  .gimg-wrap img {{ width:100%; aspect-ratio:1/1; object-fit:cover; display:block; }}
+  .zoom-hint {{ position:absolute; bottom:8px; right:8px; background:rgba(15,23,42,.78); color:#fff; font-size:.69rem; padding:.14rem .45rem; border-radius:5px; opacity:0; transition:opacity .15s; }}
   .gimg-wrap:hover .zoom-hint {{ opacity:1; }}
   .gfoot {{ padding:.65rem .9rem; display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:auto; }}
-  .gmeta {{ font-size:.76rem; color:var(--muted); }}
+  .gmeta {{ font-size:.75rem; color:var(--muted); }}
   .flip-btn {{ border:1px solid var(--border); background:#fff; color:var(--ink); font-size:.75rem; font-weight:600; padding:.26rem .6rem; border-radius:6px; cursor:pointer; white-space:nowrap; }}
   .flip-btn:hover {{ background:var(--subtle); }}
 
@@ -295,12 +313,13 @@ def main() -> None:
   @media (max-width:820px) {{ .bench-top {{ grid-template-columns:1fr; }} }}
   .cm-card {{ background:var(--subtle); border-radius:12px; padding:1rem 1.15rem; }}
   .cm-title {{ font-size:.82rem; font-weight:700; text-transform:uppercase; color:var(--muted); margin-bottom:.7rem; }}
-  .cm-grid {{ display:grid; grid-template-columns:90px 1fr 1fr; gap:.45rem; text-align:center; align-items:center; }}
+  .cm-grid {{ display:grid; grid-template-columns:92px 1fr 1fr; gap:.45rem; text-align:center; align-items:center; }}
   .cm-hdr {{ font-size:.75rem; font-weight:700; color:var(--faint); }}
   .cm-cell {{ border-radius:8px; padding:.65rem .4rem; font-weight:800; font-size:1.15rem; }}
   .cm-cell span {{ display:block; font-size:.72rem; font-weight:600; opacity:.85; }}
   .cm-hit {{ background:var(--pass-bg); color:var(--pass-fg); border:1px solid #86efac; }}
-  .cm-zero {{ background:#fff; color:var(--faint); border:1px dashed var(--border); }}
+  .cm-err {{ background:var(--warn-bg); color:var(--warn-fg); border:1px solid #fcd34d; }}
+  .cm-foot {{ margin-top:.7rem; font-size:.82rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:.8rem; }}
   .bar-row {{ margin-bottom:.6rem; }}
   .bar-meta {{ display:flex; justify-content:space-between; font-size:.8rem; margin-bottom:.2rem; }}
   .bar-track {{ height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden; }}
@@ -310,18 +329,19 @@ def main() -> None:
   .badge.pass {{ background:var(--pass-bg); color:var(--pass-fg); }}
   .badge.fail {{ background:var(--fail-bg); color:var(--fail-fg); }}
   .note {{ background:#fffbeb; border-left:4px solid #f59e0b; padding:.85rem 1rem; border-radius:8px; font-size:.87rem; color:#78350f; margin:1rem 0; }}
-  .table-scroll {{ max-height:380px; overflow:auto; border:1px solid var(--border); border-radius:10px; margin-top:.7rem; }}
+  .table-scroll {{ max-height:390px; overflow:auto; border:1px solid var(--border); border-radius:10px; margin-top:.7rem; }}
   table {{ width:100%; border-collapse:collapse; font-size:.82rem; }}
   th, td {{ border-bottom:1px solid var(--border); padding:.48rem .65rem; text-align:left; }}
   th {{ position:sticky; top:0; background:var(--ink); color:#fff; z-index:2; }}
   tr:nth-child(even) {{ background:#f8fafc; }}
+  tr.err-row {{ background:#fffbeb; }}
   .reason {{ font-size:.76rem; color:var(--muted); }}
   code {{ background:#e2e8f0; padding:.06rem .28rem; border-radius:4px; font-size:.84em; }}
   pre {{ background:#0f172a; color:#e2e8f0; padding:1rem; border-radius:10px; overflow-x:auto; font-size:.82rem; margin:0; }}
   pre code {{ background:none; color:inherit; }}
 
   /* Lightbox */
-  .lb {{ display:none; position:fixed; inset:0; z-index:80; background:rgba(15,23,42,.8); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:1.25rem; }}
+  .lb {{ display:none; position:fixed; inset:0; z-index:80; background:rgba(15,23,42,.82); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:1.25rem; }}
   .lb.open {{ display:flex; }}
   .lb-box {{ background:#fff; border-radius:14px; max-width:960px; width:100%; padding:1.15rem; }}
   .lb-head {{ display:flex; justify-content:space-between; align-items:center; margin-bottom:.75rem; }}
@@ -351,37 +371,37 @@ def main() -> None:
   <header class="hero">
     <div class="hero-grid">
       <div>
-        <div class="eyebrow">Rule-Based Computer Vision · OpenCV + Streamlit</div>
+        <div class="eyebrow">Real Metal Castings · Rule-Based OpenCV AOI</div>
         <h1>Industrial Vision QC</h1>
-        <p class="hero-sub">PC-local quality inspection prototype using classical OpenCV: <code>RETR_CCOMP</code> contour &amp; inner-hole localization, pixel-to-mm dimensional measurement, rule-based defect detection (black spots, scratches, edge chips), YAML PASS/FAIL gating, and CSV audit reports.</p>
+        <p class="hero-sub">Classical OpenCV automated optical inspection on <strong>real factory submersible pump impeller castings</strong> (512×512 top-view photos): dual-center parallax-corrected localization, polar rotational-median residual filtering for blowholes, lip cavities &amp; rim burrs, YAML PASS/FAIL gating, and Streamlit UI.</p>
         <div class="hero-actions">
-          <a class="btn-primary" href="#pipeline">6-Stage OpenCV Pipeline</a>
-          <a class="btn-ghost" href="#gallery">Visual Inspection Gallery</a>
-          <a class="btn-ghost" href="#benchmark">24-Sample Benchmark</a>
+          <a class="btn-primary" href="#pipeline">6-Stage Polar AOI Pipeline</a>
+          <a class="btn-ghost" href="#gallery">Real Casting Gallery</a>
+          <a class="btn-ghost" href="#benchmark">800-Sample Benchmark</a>
         </div>
         <div class="hero-kpis">
-          <div class="hkpi"><div class="n">{tp + tn}/{total}</div><div class="l">Synthetic Batch</div></div>
-          <div class="hkpi"><div class="n">{acc_pct:.0f}%</div><div class="l">Binary Accuracy</div></div>
-          <div class="hkpi"><div class="n">6 / 6</div><div class="l">Passing Unit Tests</div></div>
-          <div class="hkpi"><div class="n">{html.escape(str(config.get("pixel_per_mm", 10.0)))} px/mm</div><div class="l">Fixed Calibration</div></div>
+          <div class="hkpi"><div class="n">{full_bench['f1_pct']:.1f}% F1</div><div class="l">800 Held-Out Castings</div></div>
+          <div class="hkpi"><div class="n">{full_bench['accuracy_pct']:.1f}%</div><div class="l">Unseen Accuracy</div></div>
+          <div class="hkpi"><div class="n">{full_bench['avg_latency_ms']:.1f} ms</div><div class="l">CPU Latency (~80 FPS)</div></div>
+          <div class="hkpi"><div class="n">7 / 7</div><div class="l">Real-Fixture Tests</div></div>
         </div>
       </div>
 
       <div class="slider-box">
         <div class="compare-stage">
-          <img id="cmpBefore" src="assets/inputs/fail_001_black_spot.png" alt="Original synthetic part" />
-          <img id="cmpAfter" class="compare-after" src="assets/outputs/fail_001_black_spot_result.png" alt="OpenCV annotated output" />
+          <img id="cmpBefore" src="assets/inputs/cast_def_0_4971.jpeg" alt="Real factory metal casting" />
+          <img id="cmpAfter" class="compare-after" src="assets/outputs/cast_def_0_4971_result.png" alt="OpenCV AOI annotated result" />
           <div id="cmpLine" class="compare-divider"></div>
-          <span class="compare-tag left">Original Input</span>
-          <span class="compare-tag right">OpenCV Annotated</span>
+          <span class="compare-tag left">Real Factory Photo</span>
+          <span class="compare-tag right">OpenCV AOI Overlay</span>
         </div>
         <div class="slider-controls">
           <input id="cmpRange" class="slider-range" type="range" min="0" max="100" value="50" oninput="updateCompare(this.value)" />
           <div class="mini-pills">
-            <button class="mpill active" onclick="setHeroSample('fail_001_black_spot', this)">Black Spot</button>
-            <button class="mpill" onclick="setHeroSample('fail_010_scratch', this)">Scratch</button>
-            <button class="mpill" onclick="setHeroSample('fail_003_edge_chip', this)">Edge Chip</button>
-            <button class="mpill" onclick="setHeroSample('pass_000_none', this)">PASS Washer</button>
+            <button class="mpill active" onclick="setHeroSample('cast_def_0_4971', this)">Pinhole + Burrs</button>
+            <button class="mpill" onclick="setHeroSample('cast_def_0_4708', this)">Blowhole</button>
+            <button class="mpill" onclick="setHeroSample('cast_def_0_8129', this)">Rim Flash</button>
+            <button class="mpill" onclick="setHeroSample('cast_ok_0_661', this)">Clean PASS</button>
           </div>
         </div>
       </div>
@@ -390,8 +410,8 @@ def main() -> None:
 
   <section id="pipeline">
     <div class="sec-head">
-      <h2>1. 6-Stage OpenCV Pipeline Breakdown</h2>
-      <span class="sec-sub">Intermediate masks exported directly from <code>src/preprocess.py</code> &amp; <code>src/localization.py</code></span>
+      <h2>1. 6-Stage Polar Rotational-Median AOI Pipeline</h2>
+      <span class="sec-sub">Real intermediate masks exported from <code>src/preprocess.py</code>, <code>src/localization.py</code> &amp; <code>src/defect_detection.py</code></span>
     </div>
     <div class="tabs">{''.join(step_tabs)}</div>
     {''.join(step_panels)}
@@ -399,62 +419,70 @@ def main() -> None:
 
   <section id="gallery">
     <div class="sec-head">
-      <h2>2. Visual Defect Inspection Gallery</h2>
-      <span class="sec-sub">Filter by verdict or part family · Flip Input/Output in place or click to zoom side-by-side</span>
+      <h2>2. Real Metal Casting Inspection Gallery</h2>
+      <span class="sec-sub">Submersible pump impeller castings under bright &amp; grey factory lighting · Flip Input/Result or click to zoom</span>
     </div>
     <div class="tabs">
       <button class="tab-btn active" onclick="filterGallery('ALL', 'ALL', this)">All Samples ({len(GALLERY_SAMPLES)})</button>
-      <button class="tab-btn" onclick="filterGallery('PASS', 'ALL', this)">PASS</button>
-      <button class="tab-btn" onclick="filterGallery('FAIL', 'ALL', this)">FAIL</button>
-      <button class="tab-btn" onclick="filterGallery('ALL', 'Washer', this)">Washer</button>
-      <button class="tab-btn" onclick="filterGallery('ALL', 'Metal Plate', this)">Metal Plate</button>
-      <button class="tab-btn" onclick="filterGallery('ALL', 'PCB', this)">PCB</button>
+      <button class="tab-btn" onclick="filterGallery('PASS', 'ALL', this)">PASS (Clean)</button>
+      <button class="tab-btn" onclick="filterGallery('FAIL', 'ALL', this)">FAIL (Defective)</button>
+      <button class="tab-btn" onclick="filterGallery('ALL', 'pinhole_blowhole', this)">Blowhole / Pinhole</button>
+      <button class="tab-btn" onclick="filterGallery('ALL', 'rim_burr', this)">Rim Burr / Flash</button>
+      <button class="tab-btn" onclick="filterGallery('ALL', 'lip_cavity', this)">Inner Lip Pit</button>
     </div>
     <div class="gallery-grid">{''.join(gallery_cards)}</div>
   </section>
 
   <section id="benchmark">
     <div class="sec-head">
-      <h2>3. 24-Sample Benchmark &amp; Error Analysis</h2>
-      <span class="sec-sub">Evaluated against <code>data/labels.csv</code> &amp; <code>outputs/reports/inspection_report.csv</code></span>
+      <h2>3. Out-of-Sample Benchmark &amp; Classical-CV Error Analysis</h2>
+      <span class="sec-sub">Pilot Technocast real castings (<code>512×512</code>) · Calibrated on first 500 images, evaluated strictly on 800 unseen castings</span>
     </div>
 
     <div class="bench-top">
       <div class="cm-card">
-        <div class="cm-title">2×2 Binary Confusion Matrix (24 Test Samples)</div>
+        <div class="cm-title">Full Held-Out Evaluation (800 Unseen Real Castings)</div>
         <div class="cm-grid">
           <div></div><div class="cm-hdr">Pred: PASS</div><div class="cm-hdr">Pred: FAIL</div>
-          <div class="cm-hdr">Truth: PASS</div><div class="cm-cell cm-hit">{tn}<span>True Negative</span></div><div class="cm-cell cm-zero">{fp}<span>False Positive</span></div>
-          <div class="cm-hdr">Truth: FAIL</div><div class="cm-cell cm-zero">{fn}<span>False Negative</span></div><div class="cm-cell cm-hit">{tp}<span>True Positive</span></div>
+          <div class="cm-hdr">Truth: PASS</div><div class="cm-cell cm-hit">{full_bench['tn']}<span>True Negative</span></div><div class="cm-cell cm-err">{full_bench['fp']}<span>False Positive</span></div>
+          <div class="cm-hdr">Truth: FAIL</div><div class="cm-cell cm-err">{full_bench['fn']}<span>False Negative</span></div><div class="cm-cell cm-hit">{full_bench['tp']}<span>True Positive</span></div>
+        </div>
+        <div class="cm-foot">
+          <span><strong>Accuracy:</strong> {full_bench['accuracy_pct']:.2f}%</span>
+          <span><strong>Precision:</strong> {full_bench['precision_pct']:.1f}%</span>
+          <span><strong>Recall:</strong> {full_bench['recall_pct']:.1f}%</span>
+          <span><strong>F1:</strong> {full_bench['f1_pct']:.1f}%</span>
         </div>
       </div>
       <div class="cm-card">
-        <div class="cm-title">Detected Defect Class Breakdown</div>
+        <div class="cm-title">Committed 60-Sample Repo Split Defect Breakdown ({tp + tn}/{total} · {repo_acc:.1f}%)</div>
         {''.join(dist_bars)}
         <details style="margin-top:.75rem">
-          <summary style="cursor:pointer;font-size:.82rem;font-weight:700">Inspect <code>config/config.yaml</code> Thresholds</summary>
+          <summary style="cursor:pointer;font-size:.82rem;font-weight:700">Inspect <code>config/config.yaml</code> Physical Thresholds</summary>
           <div class="table-scroll" style="max-height:170px"><table><tbody>{cfg_rows}</tbody></table></div>
         </details>
       </div>
     </div>
 
     <div class="note">
-      <strong>Engineering Scope &amp; Limitations:</strong>
+      <strong>Engineering Scope, Real-World Tradeoffs &amp; Attribution:</strong>
       <ul style="margin:.35rem 0 0 1.2rem;padding:0">
-        <li><strong>Synthetic fixed-distance scope:</strong> 24/24 binary accuracy holds on controlled <code>640×480</code> Gaussian-noisy renders with fixed <code>10.0 px/mm</code> scale; factory deployment requires checkerboard perspective calibration and adaptive illumination.</li>
-        <li><strong>Subtype overlap:</strong> Dark PCB stains (<code>fail_000_stain</code>) and scratches crossing inner holes (<code>fail_010_scratch</code>) reliably trigger <code>FAIL</code>, but activate overlapping <code>black_spot</code> + <code>scratch</code> tags under fixed threshold <code>70</code> and <code>HoughLinesP</code>.</li>
-        <li><strong>Inner-hole hierarchy masking:</strong> <code>locate_part</code> uses <code>cv2.RETR_CCOMP</code> to fill the outer part contour while carving out child inner holes (&gt;100 px), enabling <code>detect_holes</code> (verified on 4-hole plates and 1-hole washers) while excluding empty hole interiors from surface defect scans.</li>
+        <li><strong>Why polar rotational-median filtering works:</strong> Concentric CNC lathe rings and radial lighting gradients become flat horizontal bands in polar space <code>(θ × r)</code>; subtracting an outlier-clipped angular background isolates true localized casting flaws (pinholes, blowholes, rim burrs) without any trained neural weights.</li>
+        <li><strong>Dual-center parallax decoupling:</strong> Fitting the recessed inner cavity center and the raised outer machined flange center independently eliminates 3D camera parallax between the inner groove shadow and outer flange.</li>
+        <li><strong>Honest classical-CV ceiling:</strong> On 800 unseen factory photos, rule-based AOI achieves <strong>89.3% precision / 91.2% recall (90.2% F1)</strong> at 12.4 ms/image. Remaining misses (47 FN) are mostly subtle micro-scuffs near lathe-chatter noise floor, while false alarms (58 FP) come from heavy machining chatter or directional rim shadows — motivating a two-stage AOI + lightweight CNN architecture in production.</li>
+        <li><strong>Dataset attribution:</strong> Real submersible pump impeller photographs from <em>Casting Product Image Data for Quality Inspection</em> (Pilot Technocast / Ravirajsinh Dabhi, Kaggle), used for non-commercial engineering research and portfolio demonstration.</li>
       </ul>
     </div>
 
     <div class="tabs" style="margin-bottom:.4rem">
-      <button class="tab-btn active" onclick="filterTable('ALL', this)">All Rows ({total})</button>
-      <button class="tab-btn" onclick="filterTable('PASS', this)">PASS ({tn})</button>
-      <button class="tab-btn" onclick="filterTable('FAIL', this)">FAIL ({tp})</button>
+      <button class="tab-btn active" onclick="filterTable('ALL', this)">All Repo Samples ({total})</button>
+      <button class="tab-btn" onclick="filterTable('PASS', this)">Pred PASS ({tn + fn})</button>
+      <button class="tab-btn" onclick="filterTable('FAIL', this)">Pred FAIL ({tp + fp})</button>
+      <button class="tab-btn" onclick="filterTable('ERR', this)">Misclassified FP/FN ({fp + fn})</button>
     </div>
     <div class="table-scroll">
       <table id="reportTable">
-        <thead><tr><th>Image</th><th>Truth</th><th>Pred</th><th>L × W (mm)</th><th>Area (mm²)</th><th>Cnt</th><th>Detected Types</th><th>Decision Reason</th></tr></thead>
+        <thead><tr><th>Real Casting Image</th><th>Truth</th><th>Pred</th><th>OD / Cav (mm)</th><th>Pit / Lip Peak</th><th>Rim Area / Grad</th><th>Detected Defects</th><th>Decision Reason</th></tr></thead>
         <tbody>{''.join(table_rows)}</tbody>
       </table>
     </div>
@@ -462,13 +490,12 @@ def main() -> None:
 
   <section>
     <div class="sec-head">
-      <h2>4. Run Locally (Batch CLI, Streamlit UI &amp; Unit Tests)</h2>
+      <h2>4. Run Locally (Batch CLI, Streamlit UI &amp; Real-Fixture Tests)</h2>
     </div>
 <pre><code>pip install -r requirements.txt
-python -m src.synthetic_data                 # generate 48 synthetic samples + test split
-python -m src.main                           # inspect data/test &amp; write CSV report
-streamlit run app.py                         # launch interactive Streamlit inspection UI
-python -m unittest discover -s tests -v      # run 6 automated unit tests</code></pre>
+python -m src.main                           # inspect 60 real castings in data/test &amp; write CSV report
+streamlit run app.py                         # launch interactive Streamlit AOI UI (upload or built-in samples)
+python -m unittest discover -s tests -v      # run 7 automated unit tests on real casting fixtures</code></pre>
   </section>
 
   <footer><a href="{PORTFOLIO_URL}">Web3 &amp; RWA Hub</a> · <a href="{DD_AGENT_URL}">Due Diligence Agent</a> · <a href="{REPO_URL}" target="_blank">GitHub Source</a></footer>
@@ -478,8 +505,8 @@ python -m unittest discover -s tests -v      # run 6 automated unit tests</code>
   <div class="lb-box">
     <div class="lb-head"><strong id="lbTitle">Sample Comparison</strong><button class="flip-btn" onclick="document.getElementById('lb').classList.remove('open')">Close ✕</button></div>
     <div class="lb-pair">
-      <div><img id="lbIn" src="" alt="Input" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem">Original Synthetic Input</div></div>
-      <div><img id="lbOut" src="" alt="Annotated" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem" id="lbMeta">OpenCV Annotated Output</div></div>
+      <div><img id="lbIn" src="" alt="Original casting" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem">Original Real Factory Casting (512×512)</div></div>
+      <div><img id="lbOut" src="" alt="Annotated AOI output" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem" id="lbMeta">OpenCV AOI Annotated Output</div></div>
     </div>
   </div>
 </div>
@@ -492,7 +519,7 @@ function updateCompare(val) {{
 function setHeroSample(stem, btn) {{
   document.querySelectorAll('.mpill').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  document.getElementById('cmpBefore').src = `assets/inputs/${{stem}}.png`;
+  document.getElementById('cmpBefore').src = `assets/inputs/${{stem}}.jpeg`;
   document.getElementById('cmpAfter').src = `assets/outputs/${{stem}}_result.png`;
 }}
 function showStepDemo(idx, btn) {{
@@ -500,13 +527,13 @@ function showStepDemo(idx, btn) {{
   btn.classList.add('active');
   document.querySelectorAll('.step-panel').forEach(p => p.classList.toggle('active', Number(p.dataset.step) === idx));
 }}
-function filterGallery(verdict, part, btn) {{
+function filterGallery(verdict, defectTag, btn) {{
   btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   document.querySelectorAll('.gcard').forEach(c => {{
     const okV = (verdict === 'ALL' || c.dataset.verdict === verdict);
-    const okP = (part === 'ALL' || c.dataset.part === part);
-    c.style.display = (okV && okP) ? '' : 'none';
+    const okD = (defectTag === 'ALL' || c.dataset.defect.includes(defectTag));
+    c.style.display = (okV && okD) ? '' : 'none';
   }});
 }}
 function toggleCardImg(btn) {{
@@ -525,11 +552,13 @@ function openLightbox(inSrc, outSrc, title, meta) {{
   document.getElementById('lbMeta').textContent = meta;
   document.getElementById('lb').classList.add('open');
 }}
-function filterTable(status, btn) {{
+function filterTable(mode, btn) {{
   btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   document.querySelectorAll('#reportTable tbody tr').forEach(tr => {{
-    tr.style.display = (status === 'ALL' || tr.dataset.res === status) ? '' : 'none';
+    if (mode === 'ALL') tr.style.display = '';
+    else if (mode === 'ERR') tr.style.display = (tr.dataset.match !== 'OK') ? '' : 'none';
+    else tr.style.display = (tr.dataset.res === mode) ? '' : 'none';
   }});
 }}
 </script>
@@ -537,7 +566,7 @@ function filterTable(status, btn) {{
 </html>
 """
     (DOCS / "index.html").write_text(page, encoding="utf-8")
-    print("Built modern showcase at:", DOCS / "index.html")
+    print("Built real-casting showcase at:", DOCS / "index.html")
 
 
 if __name__ == "__main__":

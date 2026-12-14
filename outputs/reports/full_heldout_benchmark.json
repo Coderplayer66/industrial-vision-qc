@@ -1,0 +1,17 @@
+{
+  "dataset": "Casting Product Image Data for Quality Inspection (512x512 raw front-view, Pilot Technocast / Ravirajsinh Dabhi)",
+  "heldout_split": {
+    "total": 800,
+    "ok_front": 269,
+    "def_front": 531
+  },
+  "tp": 484,
+  "tn": 211,
+  "fp": 58,
+  "fn": 47,
+  "accuracy_pct": 86.88,
+  "precision_pct": 89.3,
+  "recall_pct": 91.15,
+  "f1_pct": 90.21,
+  "avg_latency_ms": 12.44
+}

@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Industrial Vision QC — Rule-Based OpenCV Inspection Prototype</title>
+<title>Industrial Vision QC — Real Metal Casting OpenCV AOI</title>
 <style>
   :root {
     --bg:#f8fafc; --surface:#ffffff; --subtle:#f1f5f9;
     --ink:#0f172a; --muted:#475569; --faint:#64748b;
     --accent:#0284c7; --accent-dark:#0369a1; --accent-soft:#e0f2fe;
     --border:#e2e8f0; --pass-bg:#dcfce7; --pass-fg:#166534; --fail-bg:#fee2e2; --fail-fg:#991b1b;
+    --warn-bg:#fef3c7; --warn-fg:#92400e;
     --shadow:0 1px 3px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.04);
   }
   * { box-sizing:border-box; }
@@ -50,11 +51,11 @@
   .hkpi .l { font-size:.73rem; color:var(--faint); font-weight:600; }
 
   .slider-box { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:.85rem; box-shadow:var(--shadow); }
-  .compare-stage { position:relative; width:100%; aspect-ratio:4/3; overflow:hidden; border-radius:10px; border:1px solid var(--border); background:#f1f5f9; user-select:none; }
-  .compare-stage img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .compare-stage { position:relative; width:100%; aspect-ratio:1/1; max-height:420px; margin:0 auto; overflow:hidden; border-radius:10px; border:1px solid var(--border); background:#0f172a; user-select:none; }
+  .compare-stage img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block; }
   .compare-after { clip-path:inset(0 0 0 50%); }
   .compare-divider { position:absolute; top:0; bottom:0; left:50%; width:2px; background:var(--accent); pointer-events:none; box-shadow:0 0 0 1px rgba(255,255,255,.7); }
-  .compare-tag { position:absolute; top:10px; padding:.18rem .55rem; border-radius:6px; font-size:.73rem; font-weight:700; background:rgba(15,23,42,.75); color:#fff; pointer-events:none; }
+  .compare-tag { position:absolute; top:10px; padding:.18rem .55rem; border-radius:6px; font-size:.73rem; font-weight:700; background:rgba(15,23,42,.78); color:#fff; pointer-events:none; }
   .compare-tag.left { left:10px; }
   .compare-tag.right { right:10px; }
   .slider-controls { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-top:.65rem; flex-wrap:wrap; }
@@ -80,22 +81,22 @@
   @media (max-width:920px) { .step-strip { grid-template-columns:repeat(3,1fr); } }
   @media (max-width:520px) { .step-strip { grid-template-columns:repeat(2,1fr); } }
   .step-frame { background:var(--subtle); border:1px solid var(--border); border-radius:9px; padding:.45rem; text-align:center; }
-  .step-frame img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:6px; border:1px solid var(--border); display:block; }
+  .step-frame img { width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:6px; border:1px solid var(--border); display:block; background:#0f172a; }
   .sf-title { font-size:.78rem; font-weight:700; margin-top:.35rem; }
   .sf-sub { font-family:ui-monospace,Menlo,monospace; font-size:.7rem; color:var(--faint); }
 
   /* Curated Gallery (Clean Flip + Lightbox) */
-  .gallery-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:1rem; }
+  .gallery-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(255px,1fr)); gap:1rem; }
   .gcard { border:1px solid var(--border); border-radius:12px; background:#fcfcfd; overflow:hidden; display:flex; flex-direction:column; transition:transform .15s, box-shadow .15s; }
   .gcard:hover { transform:translateY(-2px); box-shadow:var(--shadow); }
   .ghead { padding:.75rem .9rem; display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; }
   .gpart { font-size:.7rem; font-weight:700; text-transform:uppercase; color:var(--faint); }
-  .gimg-wrap { position:relative; cursor:zoom-in; background:var(--subtle); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
-  .gimg-wrap img { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }
-  .zoom-hint { position:absolute; bottom:8px; right:8px; background:rgba(15,23,42,.72); color:#fff; font-size:.69rem; padding:.14rem .45rem; border-radius:5px; opacity:0; transition:opacity .15s; }
+  .gimg-wrap { position:relative; cursor:zoom-in; background:#0f172a; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+  .gimg-wrap img { width:100%; aspect-ratio:1/1; object-fit:cover; display:block; }
+  .zoom-hint { position:absolute; bottom:8px; right:8px; background:rgba(15,23,42,.78); color:#fff; font-size:.69rem; padding:.14rem .45rem; border-radius:5px; opacity:0; transition:opacity .15s; }
   .gimg-wrap:hover .zoom-hint { opacity:1; }
   .gfoot { padding:.65rem .9rem; display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-top:auto; }
-  .gmeta { font-size:.76rem; color:var(--muted); }
+  .gmeta { font-size:.75rem; color:var(--muted); }
   .flip-btn { border:1px solid var(--border); background:#fff; color:var(--ink); font-size:.75rem; font-weight:600; padding:.26rem .6rem; border-radius:6px; cursor:pointer; white-space:nowrap; }
   .flip-btn:hover { background:var(--subtle); }
 
@@ -104,12 +105,13 @@
   @media (max-width:820px) { .bench-top { grid-template-columns:1fr; } }
   .cm-card { background:var(--subtle); border-radius:12px; padding:1rem 1.15rem; }
   .cm-title { font-size:.82rem; font-weight:700; text-transform:uppercase; color:var(--muted); margin-bottom:.7rem; }
-  .cm-grid { display:grid; grid-template-columns:90px 1fr 1fr; gap:.45rem; text-align:center; align-items:center; }
+  .cm-grid { display:grid; grid-template-columns:92px 1fr 1fr; gap:.45rem; text-align:center; align-items:center; }
   .cm-hdr { font-size:.75rem; font-weight:700; color:var(--faint); }
   .cm-cell { border-radius:8px; padding:.65rem .4rem; font-weight:800; font-size:1.15rem; }
   .cm-cell span { display:block; font-size:.72rem; font-weight:600; opacity:.85; }
   .cm-hit { background:var(--pass-bg); color:var(--pass-fg); border:1px solid #86efac; }
-  .cm-zero { background:#fff; color:var(--faint); border:1px dashed var(--border); }
+  .cm-err { background:var(--warn-bg); color:var(--warn-fg); border:1px solid #fcd34d; }
+  .cm-foot { margin-top:.7rem; font-size:.82rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:.8rem; }
   .bar-row { margin-bottom:.6rem; }
   .bar-meta { display:flex; justify-content:space-between; font-size:.8rem; margin-bottom:.2rem; }
   .bar-track { height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden; }
@@ -119,18 +121,19 @@
   .badge.pass { background:var(--pass-bg); color:var(--pass-fg); }
   .badge.fail { background:var(--fail-bg); color:var(--fail-fg); }
   .note { background:#fffbeb; border-left:4px solid #f59e0b; padding:.85rem 1rem; border-radius:8px; font-size:.87rem; color:#78350f; margin:1rem 0; }
-  .table-scroll { max-height:380px; overflow:auto; border:1px solid var(--border); border-radius:10px; margin-top:.7rem; }
+  .table-scroll { max-height:390px; overflow:auto; border:1px solid var(--border); border-radius:10px; margin-top:.7rem; }
   table { width:100%; border-collapse:collapse; font-size:.82rem; }
   th, td { border-bottom:1px solid var(--border); padding:.48rem .65rem; text-align:left; }
   th { position:sticky; top:0; background:var(--ink); color:#fff; z-index:2; }
   tr:nth-child(even) { background:#f8fafc; }
+  tr.err-row { background:#fffbeb; }
   .reason { font-size:.76rem; color:var(--muted); }
   code { background:#e2e8f0; padding:.06rem .28rem; border-radius:4px; font-size:.84em; }
   pre { background:#0f172a; color:#e2e8f0; padding:1rem; border-radius:10px; overflow-x:auto; font-size:.82rem; margin:0; }
   pre code { background:none; color:inherit; }
 
   /* Lightbox */
-  .lb { display:none; position:fixed; inset:0; z-index:80; background:rgba(15,23,42,.8); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:1.25rem; }
+  .lb { display:none; position:fixed; inset:0; z-index:80; background:rgba(15,23,42,.82); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:1.25rem; }
   .lb.open { display:flex; }
   .lb-box { background:#fff; border-radius:14px; max-width:960px; width:100%; padding:1.15rem; }
   .lb-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:.75rem; }
@@ -160,37 +163,37 @@
   <header class="hero">
     <div class="hero-grid">
       <div>
-        <div class="eyebrow">Rule-Based Computer Vision · OpenCV + Streamlit</div>
+        <div class="eyebrow">Real Metal Castings · Rule-Based OpenCV AOI</div>
         <h1>Industrial Vision QC</h1>
-        <p class="hero-sub">PC-local quality inspection prototype using classical OpenCV: <code>RETR_CCOMP</code> contour &amp; inner-hole localization, pixel-to-mm dimensional measurement, rule-based defect detection (black spots, scratches, edge chips), YAML PASS/FAIL gating, and CSV audit reports.</p>
+        <p class="hero-sub">Classical OpenCV automated optical inspection on <strong>real factory submersible pump impeller castings</strong> (512×512 top-view photos): dual-center parallax-corrected localization, polar rotational-median residual filtering for blowholes, lip cavities &amp; rim burrs, YAML PASS/FAIL gating, and Streamlit UI.</p>
         <div class="hero-actions">
-          <a class="btn-primary" href="#pipeline">6-Stage OpenCV Pipeline</a>
-          <a class="btn-ghost" href="#gallery">Visual Inspection Gallery</a>
-          <a class="btn-ghost" href="#benchmark">24-Sample Benchmark</a>
+          <a class="btn-primary" href="#pipeline">6-Stage Polar AOI Pipeline</a>
+          <a class="btn-ghost" href="#gallery">Real Casting Gallery</a>
+          <a class="btn-ghost" href="#benchmark">800-Sample Benchmark</a>
         </div>
         <div class="hero-kpis">
-          <div class="hkpi"><div class="n">24/24</div><div class="l">Synthetic Batch</div></div>
-          <div class="hkpi"><div class="n">100%</div><div class="l">Binary Accuracy</div></div>
-          <div class="hkpi"><div class="n">6 / 6</div><div class="l">Passing Unit Tests</div></div>
-          <div class="hkpi"><div class="n">10.0 px/mm</div><div class="l">Fixed Calibration</div></div>
+          <div class="hkpi"><div class="n">90.2% F1</div><div class="l">800 Held-Out Castings</div></div>
+          <div class="hkpi"><div class="n">86.9%</div><div class="l">Unseen Accuracy</div></div>
+          <div class="hkpi"><div class="n">12.4 ms</div><div class="l">CPU Latency (~80 FPS)</div></div>
+          <div class="hkpi"><div class="n">7 / 7</div><div class="l">Real-Fixture Tests</div></div>
         </div>
       </div>
 
       <div class="slider-box">
         <div class="compare-stage">
-          <img id="cmpBefore" src="assets/inputs/fail_001_black_spot.png" alt="Original synthetic part" />
-          <img id="cmpAfter" class="compare-after" src="assets/outputs/fail_001_black_spot_result.png" alt="OpenCV annotated output" />
+          <img id="cmpBefore" src="assets/inputs/cast_def_0_4971.jpeg" alt="Real factory metal casting" />
+          <img id="cmpAfter" class="compare-after" src="assets/outputs/cast_def_0_4971_result.png" alt="OpenCV AOI annotated result" />
           <div id="cmpLine" class="compare-divider"></div>
-          <span class="compare-tag left">Original Input</span>
-          <span class="compare-tag right">OpenCV Annotated</span>
+          <span class="compare-tag left">Real Factory Photo</span>
+          <span class="compare-tag right">OpenCV AOI Overlay</span>
         </div>
         <div class="slider-controls">
           <input id="cmpRange" class="slider-range" type="range" min="0" max="100" value="50" oninput="updateCompare(this.value)" />
           <div class="mini-pills">
-            <button class="mpill active" onclick="setHeroSample('fail_001_black_spot', this)">Black Spot</button>
-            <button class="mpill" onclick="setHeroSample('fail_010_scratch', this)">Scratch</button>
-            <button class="mpill" onclick="setHeroSample('fail_003_edge_chip', this)">Edge Chip</button>
-            <button class="mpill" onclick="setHeroSample('pass_000_none', this)">PASS Washer</button>
+            <button class="mpill active" onclick="setHeroSample('cast_def_0_4971', this)">Pinhole + Burrs</button>
+            <button class="mpill" onclick="setHeroSample('cast_def_0_4708', this)">Blowhole</button>
+            <button class="mpill" onclick="setHeroSample('cast_def_0_8129', this)">Rim Flash</button>
+            <button class="mpill" onclick="setHeroSample('cast_ok_0_661', this)">Clean PASS</button>
           </div>
         </div>
       </div>
@@ -199,128 +202,128 @@
 
   <section id="pipeline">
     <div class="sec-head">
-      <h2>1. 6-Stage OpenCV Pipeline Breakdown</h2>
-      <span class="sec-sub">Intermediate masks exported directly from <code>src/preprocess.py</code> &amp; <code>src/localization.py</code></span>
+      <h2>1. 6-Stage Polar Rotational-Median AOI Pipeline</h2>
+      <span class="sec-sub">Real intermediate masks exported from <code>src/preprocess.py</code>, <code>src/localization.py</code> &amp; <code>src/defect_detection.py</code></span>
     </div>
-    <div class="tabs"><button class='tab-btn active' onclick='showStepDemo(0, this)'>Metal Plate: Black Spots</button><button class='tab-btn' onclick='showStepDemo(1, this)'>Washer: Diagonal Scratch</button><button class='tab-btn' onclick='showStepDemo(2, this)'>Washer: Edge Chip</button></div>
-    <div class='step-panel active' data-step='0'><div class='step-caption'>Metal Plate · Black Spots (4 detected, 4 inner holes preserved)</div><div class='step-strip'><div class='step-frame'><img src='assets/inputs/fail_001_black_spot.png' alt='1. Original' loading='lazy' /><div class='sf-title'>1. Original</div><div class='sf-sub'>640×480 BGR</div></div><div class='step-frame'><img src='assets/steps/fail_001_black_spot_gray.png' alt='2. Grayscale + Blur' loading='lazy' /><div class='sf-title'>2. Grayscale + Blur</div><div class='sf-sub'>Gaussian 5×5</div></div><div class='step-frame'><img src='assets/steps/fail_001_black_spot_binary.png' alt='3. Binary Inv' loading='lazy' /><div class='sf-title'>3. Binary Inv</div><div class='sf-sub'>Thresh 220</div></div><div class='step-frame'><img src='assets/steps/fail_001_black_spot_edges.png' alt='4. Canny Edges' loading='lazy' /><div class='sf-title'>4. Canny Edges</div><div class='sf-sub'>50/150</div></div><div class='step-frame'><img src='assets/steps/fail_001_black_spot_closed.png' alt='5. Morph Close' loading='lazy' /><div class='sf-title'>5. Morph Close</div><div class='sf-sub'>5×5 Open+Close</div></div><div class='step-frame'><img src='assets/steps/fail_001_black_spot_annotated.png' alt='6. Verdict' loading='lazy' /><div class='sf-title'>6. Verdict</div><div class='sf-sub'>BBoxes + PASS/FAIL</div></div></div></div><div class='step-panel' data-step='1'><div class='step-caption'>Washer · Diagonal Scratch (3 boxes, cross-hole overlap)</div><div class='step-strip'><div class='step-frame'><img src='assets/inputs/fail_010_scratch.png' alt='1. Original' loading='lazy' /><div class='sf-title'>1. Original</div><div class='sf-sub'>640×480 BGR</div></div><div class='step-frame'><img src='assets/steps/fail_010_scratch_gray.png' alt='2. Grayscale + Blur' loading='lazy' /><div class='sf-title'>2. Grayscale + Blur</div><div class='sf-sub'>Gaussian 5×5</div></div><div class='step-frame'><img src='assets/steps/fail_010_scratch_binary.png' alt='3. Binary Inv' loading='lazy' /><div class='sf-title'>3. Binary Inv</div><div class='sf-sub'>Thresh 220</div></div><div class='step-frame'><img src='assets/steps/fail_010_scratch_edges.png' alt='4. Canny Edges' loading='lazy' /><div class='sf-title'>4. Canny Edges</div><div class='sf-sub'>50/150</div></div><div class='step-frame'><img src='assets/steps/fail_010_scratch_closed.png' alt='5. Morph Close' loading='lazy' /><div class='sf-title'>5. Morph Close</div><div class='sf-sub'>5×5 Open+Close</div></div><div class='step-frame'><img src='assets/steps/fail_010_scratch_annotated.png' alt='6. Verdict' loading='lazy' /><div class='sf-title'>6. Verdict</div><div class='sf-sub'>BBoxes + PASS/FAIL</div></div></div></div><div class='step-panel' data-step='2'><div class='step-caption'>Washer · Edge Chip (Convex hull deficit, 1 center hole preserved)</div><div class='step-strip'><div class='step-frame'><img src='assets/inputs/fail_003_edge_chip.png' alt='1. Original' loading='lazy' /><div class='sf-title'>1. Original</div><div class='sf-sub'>640×480 BGR</div></div><div class='step-frame'><img src='assets/steps/fail_003_edge_chip_gray.png' alt='2. Grayscale + Blur' loading='lazy' /><div class='sf-title'>2. Grayscale + Blur</div><div class='sf-sub'>Gaussian 5×5</div></div><div class='step-frame'><img src='assets/steps/fail_003_edge_chip_binary.png' alt='3. Binary Inv' loading='lazy' /><div class='sf-title'>3. Binary Inv</div><div class='sf-sub'>Thresh 220</div></div><div class='step-frame'><img src='assets/steps/fail_003_edge_chip_edges.png' alt='4. Canny Edges' loading='lazy' /><div class='sf-title'>4. Canny Edges</div><div class='sf-sub'>50/150</div></div><div class='step-frame'><img src='assets/steps/fail_003_edge_chip_closed.png' alt='5. Morph Close' loading='lazy' /><div class='sf-title'>5. Morph Close</div><div class='sf-sub'>5×5 Open+Close</div></div><div class='step-frame'><img src='assets/steps/fail_003_edge_chip_annotated.png' alt='6. Verdict' loading='lazy' /><div class='sf-title'>6. Verdict</div><div class='sf-sub'>BBoxes + PASS/FAIL</div></div></div></div>
+    <div class="tabs"><button class='tab-btn active' onclick='showStepDemo(0, this)'>Flange Blowhole</button><button class='tab-btn' onclick='showStepDemo(1, this)'>Multi-Defect</button><button class='tab-btn' onclick='showStepDemo(2, this)'>Rim Flash &amp; Lip Pit</button></div>
+    <div class='step-panel active' data-step='0'><div class='step-caption'>Flange Blowhole · Single 2-mm Cavity at 2 o&#x27;clock (<code>cast_def_0_4708.jpeg</code>)</div><div class='step-strip'><div class='step-frame'><img src='assets/inputs/cast_def_0_4708.jpeg' alt='1. Real Input' loading='lazy' /><div class='sf-title'>1. Real Input</div><div class='sf-sub'>512×512 Factory Photo</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4708_clahe.png' alt='2. CLAHE Norm' loading='lazy' /><div class='sf-title'>2. CLAHE Norm</div><div class='sf-sub'>Illumination Norm</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4708_cavity.png' alt='3. Cavity Mask' loading='lazy' /><div class='sf-title'>3. Cavity Mask</div><div class='sf-sub'>Inner Anchor</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4708_polar.png' alt='4. Polar Unwrap' loading='lazy' /><div class='sf-title'>4. Polar Unwrap</div><div class='sf-sub'>360° × r (Dual-Center)</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4708_residual.png' alt='5. Residual Map' loading='lazy' /><div class='sf-title'>5. Residual Map</div><div class='sf-sub'>Angular-Bg Subtracted</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4708_annotated.png' alt='6. AOI Verdict' loading='lazy' /><div class='sf-title'>6. AOI Verdict</div><div class='sf-sub'>Cartesian BBoxes</div></div></div></div><div class='step-panel' data-step='1'><div class='step-caption'>Multi-Defect · Flange Pinhole + Outer Rim Flash Burrs (<code>cast_def_0_4971.jpeg</code>)</div><div class='step-strip'><div class='step-frame'><img src='assets/inputs/cast_def_0_4971.jpeg' alt='1. Real Input' loading='lazy' /><div class='sf-title'>1. Real Input</div><div class='sf-sub'>512×512 Factory Photo</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4971_clahe.png' alt='2. CLAHE Norm' loading='lazy' /><div class='sf-title'>2. CLAHE Norm</div><div class='sf-sub'>Illumination Norm</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4971_cavity.png' alt='3. Cavity Mask' loading='lazy' /><div class='sf-title'>3. Cavity Mask</div><div class='sf-sub'>Inner Anchor</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4971_polar.png' alt='4. Polar Unwrap' loading='lazy' /><div class='sf-title'>4. Polar Unwrap</div><div class='sf-sub'>360° × r (Dual-Center)</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4971_residual.png' alt='5. Residual Map' loading='lazy' /><div class='sf-title'>5. Residual Map</div><div class='sf-sub'>Angular-Bg Subtracted</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_4971_annotated.png' alt='6. AOI Verdict' loading='lazy' /><div class='sf-title'>6. AOI Verdict</div><div class='sf-sub'>Cartesian BBoxes</div></div></div></div><div class='step-panel' data-step='2'><div class='step-caption'>Rim Flash &amp; Lip Pit · Heavy Perimeter Burrs + Inner Cavity (<code>cast_def_0_8129.jpeg</code>)</div><div class='step-strip'><div class='step-frame'><img src='assets/inputs/cast_def_0_8129.jpeg' alt='1. Real Input' loading='lazy' /><div class='sf-title'>1. Real Input</div><div class='sf-sub'>512×512 Factory Photo</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_8129_clahe.png' alt='2. CLAHE Norm' loading='lazy' /><div class='sf-title'>2. CLAHE Norm</div><div class='sf-sub'>Illumination Norm</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_8129_cavity.png' alt='3. Cavity Mask' loading='lazy' /><div class='sf-title'>3. Cavity Mask</div><div class='sf-sub'>Inner Anchor</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_8129_polar.png' alt='4. Polar Unwrap' loading='lazy' /><div class='sf-title'>4. Polar Unwrap</div><div class='sf-sub'>360° × r (Dual-Center)</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_8129_residual.png' alt='5. Residual Map' loading='lazy' /><div class='sf-title'>5. Residual Map</div><div class='sf-sub'>Angular-Bg Subtracted</div></div><div class='step-frame'><img src='assets/steps/cast_def_0_8129_annotated.png' alt='6. AOI Verdict' loading='lazy' /><div class='sf-title'>6. AOI Verdict</div><div class='sf-sub'>Cartesian BBoxes</div></div></div></div>
   </section>
 
   <section id="gallery">
     <div class="sec-head">
-      <h2>2. Visual Defect Inspection Gallery</h2>
-      <span class="sec-sub">Filter by verdict or part family · Flip Input/Output in place or click to zoom side-by-side</span>
+      <h2>2. Real Metal Casting Inspection Gallery</h2>
+      <span class="sec-sub">Submersible pump impeller castings under bright &amp; grey factory lighting · Flip Input/Result or click to zoom</span>
     </div>
     <div class="tabs">
       <button class="tab-btn active" onclick="filterGallery('ALL', 'ALL', this)">All Samples (8)</button>
-      <button class="tab-btn" onclick="filterGallery('PASS', 'ALL', this)">PASS</button>
-      <button class="tab-btn" onclick="filterGallery('FAIL', 'ALL', this)">FAIL</button>
-      <button class="tab-btn" onclick="filterGallery('ALL', 'Washer', this)">Washer</button>
-      <button class="tab-btn" onclick="filterGallery('ALL', 'Metal Plate', this)">Metal Plate</button>
-      <button class="tab-btn" onclick="filterGallery('ALL', 'PCB', this)">PCB</button>
+      <button class="tab-btn" onclick="filterGallery('PASS', 'ALL', this)">PASS (Clean)</button>
+      <button class="tab-btn" onclick="filterGallery('FAIL', 'ALL', this)">FAIL (Defective)</button>
+      <button class="tab-btn" onclick="filterGallery('ALL', 'pinhole_blowhole', this)">Blowhole / Pinhole</button>
+      <button class="tab-btn" onclick="filterGallery('ALL', 'rim_burr', this)">Rim Burr / Flash</button>
+      <button class="tab-btn" onclick="filterGallery('ALL', 'lip_cavity', this)">Inner Lip Pit</button>
     </div>
-    <div class="gallery-grid"><article class="gcard" data-verdict="PASS" data-part="Washer">
+    <div class="gallery-grid"><article class="gcard" data-verdict="PASS" data-defect="none">
   <div class="ghead">
-    <div><div class="gpart">Washer</div><strong>Washer · Normal</strong></div>
+    <div><div class="gpart">Normal Casting</div><strong>Impeller #661 · Bright Fixture</strong></div>
     <span class="badge pass">PASS</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/pass_000_none.png','assets/outputs/pass_000_none_result.png','Washer · Normal','30.55 × 30.55 mm · within_tolerance')">
-    <img src="assets/outputs/pass_000_none_result.png" data-in="assets/inputs/pass_000_none.png" data-out="assets/outputs/pass_000_none_result.png" data-mode="out" alt="Washer · Normal" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_ok_0_661.jpeg','assets/outputs/cast_ok_0_661_result.png','Impeller #661 · Bright Fixture','OD 109.0 mm · within_tolerance')">
+    <img src="assets/outputs/cast_ok_0_661_result.png" data-in="assets/inputs/cast_ok_0_661.jpeg" data-out="assets/outputs/cast_ok_0_661_result.png" data-mode="out" alt="Impeller #661 · Bright Fixture" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>30.55 × 30.55 mm</code> · Defects: <code>none</code></div>
+    <div class="gmeta"><code>OD 109.0 mm</code> · <code>none</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
-</article><article class="gcard" data-verdict="PASS" data-part="Metal Plate">
+</article><article class="gcard" data-verdict="PASS" data-defect="none">
   <div class="ghead">
-    <div><div class="gpart">Metal Plate</div><strong>Metal Plate · Normal</strong></div>
+    <div><div class="gpart">Normal Casting</div><strong>Impeller #645 · Grey Fixture</strong></div>
     <span class="badge pass">PASS</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/pass_001_none.png','assets/outputs/pass_001_none_result.png','Metal Plate · Normal','42.5 × 27.4 mm · within_tolerance')">
-    <img src="assets/outputs/pass_001_none_result.png" data-in="assets/inputs/pass_001_none.png" data-out="assets/outputs/pass_001_none_result.png" data-mode="out" alt="Metal Plate · Normal" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_ok_0_645.jpeg','assets/outputs/cast_ok_0_645_result.png','Impeller #645 · Grey Fixture','OD 103.5 mm · within_tolerance')">
+    <img src="assets/outputs/cast_ok_0_645_result.png" data-in="assets/inputs/cast_ok_0_645.jpeg" data-out="assets/outputs/cast_ok_0_645_result.png" data-mode="out" alt="Impeller #645 · Grey Fixture" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>42.5 × 27.4 mm</code> · Defects: <code>none</code></div>
+    <div class="gmeta"><code>OD 103.5 mm</code> · <code>none</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
-</article><article class="gcard" data-verdict="PASS" data-part="PCB">
+</article><article class="gcard" data-verdict="PASS" data-defect="none">
   <div class="ghead">
-    <div><div class="gpart">PCB</div><strong>PCB · Normal</strong></div>
+    <div><div class="gpart">Normal Casting</div><strong>Impeller #8079 · Close-Up</strong></div>
     <span class="badge pass">PASS</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/pass_004_none.png','assets/outputs/pass_004_none_result.png','PCB · Normal','37.6 × 27.6 mm · within_tolerance')">
-    <img src="assets/outputs/pass_004_none_result.png" data-in="assets/inputs/pass_004_none.png" data-out="assets/outputs/pass_004_none_result.png" data-mode="out" alt="PCB · Normal" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_ok_0_8079.jpeg','assets/outputs/cast_ok_0_8079_result.png','Impeller #8079 · Close-Up','OD 117.0 mm · within_tolerance')">
+    <img src="assets/outputs/cast_ok_0_8079_result.png" data-in="assets/inputs/cast_ok_0_8079.jpeg" data-out="assets/outputs/cast_ok_0_8079_result.png" data-mode="out" alt="Impeller #8079 · Close-Up" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>37.6 × 27.6 mm</code> · Defects: <code>none</code></div>
+    <div class="gmeta"><code>OD 117.0 mm</code> · <code>none</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
-</article><article class="gcard" data-verdict="FAIL" data-part="Metal Plate">
+</article><article class="gcard" data-verdict="FAIL" data-defect="pinhole_blowhole">
   <div class="ghead">
-    <div><div class="gpart">Metal Plate</div><strong>Metal Plate · Black Spots</strong></div>
+    <div><div class="gpart">Defective Casting</div><strong>Impeller #4708 · Flange Blowhole</strong></div>
     <span class="badge fail">FAIL</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/fail_001_black_spot.png','assets/outputs/fail_001_black_spot_result.png','Metal Plate · Black Spots','42.9 × 26.4 mm · black_spot_area_too_large(1215.5px); total_defect_area_too_large(1215.5px)')">
-    <img src="assets/outputs/fail_001_black_spot_result.png" data-in="assets/inputs/fail_001_black_spot.png" data-out="assets/outputs/fail_001_black_spot_result.png" data-mode="out" alt="Metal Plate · Black Spots" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_def_0_4708.jpeg','assets/outputs/cast_def_0_4708_result.png','Impeller #4708 · Flange Blowhole','OD 114.5 mm · pinhole_blowhole(n=1,peak=144.3)')">
+    <img src="assets/outputs/cast_def_0_4708_result.png" data-in="assets/inputs/cast_def_0_4708.jpeg" data-out="assets/outputs/cast_def_0_4708_result.png" data-mode="out" alt="Impeller #4708 · Flange Blowhole" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>42.9 × 26.4 mm</code> · Defects: <code>black_spot</code></div>
+    <div class="gmeta"><code>OD 114.5 mm</code> · <code>pinhole_blowhole</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
-</article><article class="gcard" data-verdict="FAIL" data-part="Washer">
+</article><article class="gcard" data-verdict="FAIL" data-defect="pinhole_blowhole">
   <div class="ghead">
-    <div><div class="gpart">Washer</div><strong>Washer · Edge Chip</strong></div>
+    <div><div class="gpart">Defective Casting</div><strong>Impeller #5302 · Shrinkage Pinhole</strong></div>
     <span class="badge fail">FAIL</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/fail_003_edge_chip.png','assets/outputs/fail_003_edge_chip_result.png','Washer · Edge Chip','29.46 × 29.04 mm · total_defect_area_too_large(2530.5px)')">
-    <img src="assets/outputs/fail_003_edge_chip_result.png" data-in="assets/inputs/fail_003_edge_chip.png" data-out="assets/outputs/fail_003_edge_chip_result.png" data-mode="out" alt="Washer · Edge Chip" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_def_0_5302.jpeg','assets/outputs/cast_def_0_5302_result.png','Impeller #5302 · Shrinkage Pinhole','OD 107.0 mm · pinhole_blowhole(n=1,peak=93.0)')">
+    <img src="assets/outputs/cast_def_0_5302_result.png" data-in="assets/inputs/cast_def_0_5302.jpeg" data-out="assets/outputs/cast_def_0_5302_result.png" data-mode="out" alt="Impeller #5302 · Shrinkage Pinhole" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>29.46 × 29.04 mm</code> · Defects: <code>edge_missing</code></div>
+    <div class="gmeta"><code>OD 107.0 mm</code> · <code>pinhole_blowhole</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
-</article><article class="gcard" data-verdict="FAIL" data-part="Metal Plate">
+</article><article class="gcard" data-verdict="FAIL" data-defect="pinhole_blowhole">
   <div class="ghead">
-    <div><div class="gpart">Metal Plate</div><strong>Metal Plate · Edge Chip</strong></div>
+    <div><div class="gpart">Defective Casting</div><strong>Impeller #7126 · Inner-Flange Cavity</strong></div>
     <span class="badge fail">FAIL</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/fail_004_edge_chip.png','assets/outputs/fail_004_edge_chip_result.png','Metal Plate · Edge Chip','43.6 × 27.2 mm · total_defect_area_too_large(2569.0px)')">
-    <img src="assets/outputs/fail_004_edge_chip_result.png" data-in="assets/inputs/fail_004_edge_chip.png" data-out="assets/outputs/fail_004_edge_chip_result.png" data-mode="out" alt="Metal Plate · Edge Chip" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_def_0_7126.jpeg','assets/outputs/cast_def_0_7126_result.png','Impeller #7126 · Inner-Flange Cavity','OD 108.5 mm · pinhole_blowhole(n=1,peak=104.9)')">
+    <img src="assets/outputs/cast_def_0_7126_result.png" data-in="assets/inputs/cast_def_0_7126.jpeg" data-out="assets/outputs/cast_def_0_7126_result.png" data-mode="out" alt="Impeller #7126 · Inner-Flange Cavity" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>43.6 × 27.2 mm</code> · Defects: <code>edge_missing</code></div>
+    <div class="gmeta"><code>OD 108.5 mm</code> · <code>pinhole_blowhole</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
-</article><article class="gcard" data-verdict="FAIL" data-part="Washer">
+</article><article class="gcard" data-verdict="FAIL" data-defect="pinhole_blowhole,rim_burr">
   <div class="ghead">
-    <div><div class="gpart">Washer</div><strong>Washer · Scratch</strong></div>
+    <div><div class="gpart">Defective Casting</div><strong>Impeller #4971 · Pinhole + Rim Burrs</strong></div>
     <span class="badge fail">FAIL</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/fail_010_scratch.png','assets/outputs/fail_010_scratch_result.png','Washer · Scratch','29.8 × 29.8 mm · black_spot_area_too_large(1054.0px); total_defect_area_too_large(1481.9px)')">
-    <img src="assets/outputs/fail_010_scratch_result.png" data-in="assets/inputs/fail_010_scratch.png" data-out="assets/outputs/fail_010_scratch_result.png" data-mode="out" alt="Washer · Scratch" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_def_0_4971.jpeg','assets/outputs/cast_def_0_4971_result.png','Impeller #4971 · Pinhole + Rim Burrs','OD 98.5 mm · pinhole_blowhole(n=1,peak=117.8); rim_burr_or_roughness(area=158.5px,grad=575)')">
+    <img src="assets/outputs/cast_def_0_4971_result.png" data-in="assets/inputs/cast_def_0_4971.jpeg" data-out="assets/outputs/cast_def_0_4971_result.png" data-mode="out" alt="Impeller #4971 · Pinhole + Rim Burrs" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>29.8 × 29.8 mm</code> · Defects: <code>black_spot,scratch</code></div>
+    <div class="gmeta"><code>OD 98.5 mm</code> · <code>pinhole_blowhole,rim_burr</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
-</article><article class="gcard" data-verdict="FAIL" data-part="PCB">
+</article><article class="gcard" data-verdict="FAIL" data-defect="lip_cavity,rim_burr">
   <div class="ghead">
-    <div><div class="gpart">PCB</div><strong>PCB · Dark Stain</strong></div>
+    <div><div class="gpart">Defective Casting</div><strong>Impeller #8129 · Rim Flash + Lip Pit</strong></div>
     <span class="badge fail">FAIL</span>
   </div>
-  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/fail_000_stain.png','assets/outputs/fail_000_stain_result.png','PCB · Dark Stain','37.6 × 27.6 mm · too_many_scratches(4); total_defect_area_too_large(536.1px)')">
-    <img src="assets/outputs/fail_000_stain_result.png" data-in="assets/inputs/fail_000_stain.png" data-out="assets/outputs/fail_000_stain_result.png" data-mode="out" alt="PCB · Dark Stain" loading="lazy" />
+  <div class="gimg-wrap" onclick="openLightbox('assets/inputs/cast_def_0_8129.jpeg','assets/outputs/cast_def_0_8129_result.png','Impeller #8129 · Rim Flash + Lip Pit','OD 96.5 mm · lip_cavity(n=1,peak=80.7); rim_burr_or_roughness(area=101.5px,grad=681)')">
+    <img src="assets/outputs/cast_def_0_8129_result.png" data-in="assets/inputs/cast_def_0_8129.jpeg" data-out="assets/outputs/cast_def_0_8129_result.png" data-mode="out" alt="Impeller #8129 · Rim Flash + Lip Pit" loading="lazy" />
     <span class="zoom-hint">Click to zoom side-by-side</span>
   </div>
   <div class="gfoot">
-    <div class="gmeta"><code>37.6 × 27.6 mm</code> · Defects: <code>black_spot,scratch</code></div>
+    <div class="gmeta"><code>OD 96.5 mm</code> · <code>lip_cavity,rim_burr</code></div>
     <button class="flip-btn" type="button" onclick="toggleCardImg(this)">Show Input</button>
   </div>
 </article></div>
@@ -328,60 +331,67 @@
 
   <section id="benchmark">
     <div class="sec-head">
-      <h2>3. 24-Sample Benchmark &amp; Error Analysis</h2>
-      <span class="sec-sub">Evaluated against <code>data/labels.csv</code> &amp; <code>outputs/reports/inspection_report.csv</code></span>
+      <h2>3. Out-of-Sample Benchmark &amp; Classical-CV Error Analysis</h2>
+      <span class="sec-sub">Pilot Technocast real castings (<code>512×512</code>) · Calibrated on first 500 images, evaluated strictly on 800 unseen castings</span>
     </div>
 
     <div class="bench-top">
       <div class="cm-card">
-        <div class="cm-title">2×2 Binary Confusion Matrix (24 Test Samples)</div>
+        <div class="cm-title">Full Held-Out Evaluation (800 Unseen Real Castings)</div>
         <div class="cm-grid">
           <div></div><div class="cm-hdr">Pred: PASS</div><div class="cm-hdr">Pred: FAIL</div>
-          <div class="cm-hdr">Truth: PASS</div><div class="cm-cell cm-hit">12<span>True Negative</span></div><div class="cm-cell cm-zero">0<span>False Positive</span></div>
-          <div class="cm-hdr">Truth: FAIL</div><div class="cm-cell cm-zero">0<span>False Negative</span></div><div class="cm-cell cm-hit">12<span>True Positive</span></div>
+          <div class="cm-hdr">Truth: PASS</div><div class="cm-cell cm-hit">211<span>True Negative</span></div><div class="cm-cell cm-err">58<span>False Positive</span></div>
+          <div class="cm-hdr">Truth: FAIL</div><div class="cm-cell cm-err">47<span>False Negative</span></div><div class="cm-cell cm-hit">484<span>True Positive</span></div>
+        </div>
+        <div class="cm-foot">
+          <span><strong>Accuracy:</strong> 86.88%</span>
+          <span><strong>Precision:</strong> 89.3%</span>
+          <span><strong>Recall:</strong> 91.2%</span>
+          <span><strong>F1:</strong> 90.2%</span>
         </div>
       </div>
       <div class="cm-card">
-        <div class="cm-title">Detected Defect Class Breakdown</div>
-        <div class='bar-row'><div class='bar-meta'><code>none</code><span>12 / 24 (50.0%)</span></div><div class='bar-track'><div class='bar-fill' style='width:50.0%;background:#10b981'></div></div></div><div class='bar-row'><div class='bar-meta'><code>black_spot</code><span>6 / 24 (25.0%)</span></div><div class='bar-track'><div class='bar-fill' style='width:25.0%;background:#ef4444'></div></div></div><div class='bar-row'><div class='bar-meta'><code>edge_missing</code><span>4 / 24 (16.7%)</span></div><div class='bar-track'><div class='bar-fill' style='width:16.7%;background:#ef4444'></div></div></div><div class='bar-row'><div class='bar-meta'><code>black_spot,scratch</code><span>2 / 24 (8.3%)</span></div><div class='bar-track'><div class='bar-fill' style='width:8.3%;background:#ef4444'></div></div></div>
+        <div class="cm-title">Committed 60-Sample Repo Split Defect Breakdown (46/60 · 76.7%)</div>
+        <div class='bar-row'><div class='bar-meta'><code>pinhole_blowhole</code><span>27 / 60 (45.0%)</span></div><div class='bar-track'><div class='bar-fill' style='width:45.0%;background:#ef4444'></div></div></div><div class='bar-row'><div class='bar-meta'><code>rim_burr</code><span>27 / 60 (45.0%)</span></div><div class='bar-track'><div class='bar-fill' style='width:45.0%;background:#ef4444'></div></div></div><div class='bar-row'><div class='bar-meta'><code>none (PASS)</code><span>26 / 60 (43.3%)</span></div><div class='bar-track'><div class='bar-fill' style='width:43.3%;background:#10b981'></div></div></div><div class='bar-row'><div class='bar-meta'><code>lip_cavity</code><span>11 / 60 (18.3%)</span></div><div class='bar-track'><div class='bar-fill' style='width:18.3%;background:#ef4444'></div></div></div>
         <details style="margin-top:.75rem">
-          <summary style="cursor:pointer;font-size:.82rem;font-weight:700">Inspect <code>config/config.yaml</code> Thresholds</summary>
-          <div class="table-scroll" style="max-height:170px"><table><tbody><tr><td><code>pixel_per_mm</code></td><td><code>10.0</code></td></tr><tr><td><code>length_min</code></td><td><code>25.0</code></td></tr><tr><td><code>length_max</code></td><td><code>65.0</code></td></tr><tr><td><code>width_min</code></td><td><code>20.0</code></td></tr><tr><td><code>width_max</code></td><td><code>45.0</code></td></tr><tr><td><code>max_black_spot_area</code></td><td><code>40.0</code></td></tr><tr><td><code>max_scratch_count</code></td><td><code>2</code></td></tr><tr><td><code>max_total_defect_area</code></td><td><code>120.0</code></td></tr><tr><td><code>min_part_area</code></td><td><code>10000</code></td></tr><tr><td><code>threshold_value</code></td><td><code>220</code></td></tr><tr><td><code>canny_low</code></td><td><code>50</code></td></tr><tr><td><code>canny_high</code></td><td><code>150</code></td></tr><tr><td><code>black_spot_threshold</code></td><td><code>70</code></td></tr><tr><td><code>black_spot_min_area</code></td><td><code>8</code></td></tr><tr><td><code>scratch_min_area</code></td><td><code>20</code></td></tr><tr><td><code>scratch_aspect_ratio</code></td><td><code>4.0</code></td></tr><tr><td><code>edge_missing_score_threshold</code></td><td><code>0.012</code></td></tr><tr><td><code>anomaly_score_threshold</code></td><td><code>0.05</code></td></tr></tbody></table></div>
+          <summary style="cursor:pointer;font-size:.82rem;font-weight:700">Inspect <code>config/config.yaml</code> Physical Thresholds</summary>
+          <div class="table-scroll" style="max-height:170px"><table><tbody><tr><td><code>pixel_per_mm</code></td><td><code>4.0</code></td></tr><tr><td><code>outer_diameter_min_mm</code></td><td><code>75.0</code></td></tr><tr><td><code>outer_diameter_max_mm</code></td><td><code>122.0</code></td></tr><tr><td><code>cavity_diameter_min_mm</code></td><td><code>45.0</code></td></tr><tr><td><code>cavity_diameter_max_mm</code></td><td><code>82.0</code></td></tr><tr><td><code>clahe_clip_limit</code></td><td><code>2.0</code></td></tr><tr><td><code>clahe_tile_grid</code></td><td><code>8</code></td></tr><tr><td><code>cavity_dark_threshold</code></td><td><code>60</code></td></tr><tr><td><code>min_cavity_area_px</code></td><td><code>5000</code></td></tr><tr><td><code>canny_low</code></td><td><code>45</code></td></tr><tr><td><code>canny_high</code></td><td><code>135</code></td></tr><tr><td><code>angular_bg_kernel</code></td><td><code>35</code></td></tr><tr><td><code>angular_clip_delta</code></td><td><code>18.0</code></td></tr><tr><td><code>flange_inner_ratio</code></td><td><code>1.18</code></td></tr><tr><td><code>flange_outer_margin_px</code></td><td><code>6</code></td></tr><tr><td><code>pit_residual_threshold</code></td><td><code>28.0</code></td></tr><tr><td><code>pit_min_area_px</code></td><td><code>4.0</code></td></tr><tr><td><code>pit_peak_fail_threshold</code></td><td><code>68.0</code></td></tr><tr><td><code>lip_residual_threshold</code></td><td><code>35.0</code></td></tr><tr><td><code>lip_min_area_px</code></td><td><code>5.0</code></td></tr><tr><td><code>lip_peak_fail_threshold</code></td><td><code>78.0</code></td></tr><tr><td><code>rim_residual_threshold</code></td><td><code>34.0</code></td></tr><tr><td><code>rim_min_blob_area_px</code></td><td><code>6.0</code></td></tr><tr><td><code>rim_total_area_fail_px</code></td><td><code>15.0</code></td></tr><tr><td><code>rim_gradient_threshold</code></td><td><code>95.0</code></td></tr><tr><td><code>rim_roughness_fail_pixels</code></td><td><code>110</code></td></tr></tbody></table></div>
         </details>
       </div>
     </div>
 
     <div class="note">
-      <strong>Engineering Scope &amp; Limitations:</strong>
+      <strong>Engineering Scope, Real-World Tradeoffs &amp; Attribution:</strong>
       <ul style="margin:.35rem 0 0 1.2rem;padding:0">
-        <li><strong>Synthetic fixed-distance scope:</strong> 24/24 binary accuracy holds on controlled <code>640×480</code> Gaussian-noisy renders with fixed <code>10.0 px/mm</code> scale; factory deployment requires checkerboard perspective calibration and adaptive illumination.</li>
-        <li><strong>Subtype overlap:</strong> Dark PCB stains (<code>fail_000_stain</code>) and scratches crossing inner holes (<code>fail_010_scratch</code>) reliably trigger <code>FAIL</code>, but activate overlapping <code>black_spot</code> + <code>scratch</code> tags under fixed threshold <code>70</code> and <code>HoughLinesP</code>.</li>
-        <li><strong>Inner-hole hierarchy masking:</strong> <code>locate_part</code> uses <code>cv2.RETR_CCOMP</code> to fill the outer part contour while carving out child inner holes (&gt;100 px), enabling <code>detect_holes</code> (verified on 4-hole plates and 1-hole washers) while excluding empty hole interiors from surface defect scans.</li>
+        <li><strong>Why polar rotational-median filtering works:</strong> Concentric CNC lathe rings and radial lighting gradients become flat horizontal bands in polar space <code>(θ × r)</code>; subtracting an outlier-clipped angular background isolates true localized casting flaws (pinholes, blowholes, rim burrs) without any trained neural weights.</li>
+        <li><strong>Dual-center parallax decoupling:</strong> Fitting the recessed inner cavity center and the raised outer machined flange center independently eliminates 3D camera parallax between the inner groove shadow and outer flange.</li>
+        <li><strong>Honest classical-CV ceiling:</strong> On 800 unseen factory photos, rule-based AOI achieves <strong>89.3% precision / 91.2% recall (90.2% F1)</strong> at 12.4 ms/image. Remaining misses (47 FN) are mostly subtle micro-scuffs near lathe-chatter noise floor, while false alarms (58 FP) come from heavy machining chatter or directional rim shadows — motivating a two-stage AOI + lightweight CNN architecture in production.</li>
+        <li><strong>Dataset attribution:</strong> Real submersible pump impeller photographs from <em>Casting Product Image Data for Quality Inspection</em> (Pilot Technocast / Ravirajsinh Dabhi, Kaggle), used for non-commercial engineering research and portfolio demonstration.</li>
       </ul>
     </div>
 
     <div class="tabs" style="margin-bottom:.4rem">
-      <button class="tab-btn active" onclick="filterTable('ALL', this)">All Rows (24)</button>
-      <button class="tab-btn" onclick="filterTable('PASS', this)">PASS (12)</button>
-      <button class="tab-btn" onclick="filterTable('FAIL', this)">FAIL (12)</button>
+      <button class="tab-btn active" onclick="filterTable('ALL', this)">All Repo Samples (60)</button>
+      <button class="tab-btn" onclick="filterTable('PASS', this)">Pred PASS (26)</button>
+      <button class="tab-btn" onclick="filterTable('FAIL', this)">Pred FAIL (34)</button>
+      <button class="tab-btn" onclick="filterTable('ERR', this)">Misclassified FP/FN (14)</button>
     </div>
     <div class="table-scroll">
       <table id="reportTable">
-        <thead><tr><th>Image</th><th>Truth</th><th>Pred</th><th>L × W (mm)</th><th>Area (mm²)</th><th>Cnt</th><th>Detected Types</th><th>Decision Reason</th></tr></thead>
-        <tbody><tr data-res='FAIL'><td><code>fail_000_stain.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>37.6 × 27.6</td><td>1037.59</td><td>5</td><td><code>black_spot,scratch</code></td><td class='reason'>too_many_scratches(4); total_defect_area_too_large(536.1px)</td></tr><tr data-res='FAIL'><td><code>fail_001_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>42.9 × 26.4</td><td>1132.38</td><td>4</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(1215.5px); total_defect_area_too_large(1215.5px)</td></tr><tr data-res='FAIL'><td><code>fail_002_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>30.55 × 30.55</td><td>733.64</td><td>3</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(591.0px); total_defect_area_too_large(591.0px)</td></tr><tr data-res='FAIL'><td><code>fail_003_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.46 × 29.04</td><td>653.3</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2530.5px)</td></tr><tr data-res='FAIL'><td><code>fail_004_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>43.6 × 27.2</td><td>1160.05</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2569.0px)</td></tr><tr data-res='FAIL'><td><code>fail_005_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>28.71 × 28.71</td><td>650.38</td><td>2</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(640.5px); total_defect_area_too_large(640.5px)</td></tr><tr data-res='FAIL'><td><code>fail_006_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>41.8 × 27.2</td><td>1111.13</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2564.5px)</td></tr><tr data-res='FAIL'><td><code>fail_007_edge_chip.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.46 × 29.04</td><td>653.3</td><td>1</td><td><code>edge_missing</code></td><td class='reason'>total_defect_area_too_large(2531.0px)</td></tr><tr data-res='FAIL'><td><code>fail_008_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.98 × 29.91</td><td>705.38</td><td>2</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(746.0px); total_defect_area_too_large(746.0px)</td></tr><tr data-res='FAIL'><td><code>fail_009_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>28.71 × 28.71</td><td>650.38</td><td>3</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(378.0px); total_defect_area_too_large(378.0px)</td></tr><tr data-res='FAIL'><td><code>fail_010_scratch.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.8 × 29.8</td><td>696.19</td><td>3</td><td><code>black_spot,scratch</code></td><td class='reason'>black_spot_area_too_large(1054.0px); total_defect_area_too_large(1481.9px)</td></tr><tr data-res='FAIL'><td><code>fail_011_black_spot.png</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>29.42 × 29.34</td><td>677.72</td><td>4</td><td><code>black_spot</code></td><td class='reason'>black_spot_area_too_large(1138.0px); total_defect_area_too_large(1138.0px)</td></tr><tr data-res='PASS'><td><code>pass_000_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>30.55 × 30.55</td><td>733.64</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_001_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>42.5 × 27.4</td><td>1164.32</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_002_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>41.5 × 25.8</td><td>1070.52</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_003_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>29.13 × 29.13</td><td>668.08</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_004_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 × 27.6</td><td>1037.58</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_005_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 × 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_006_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>29.56 × 29.56</td><td>686.72</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_007_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 × 27.6</td><td>1037.58</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_008_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 × 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_009_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 × 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_010_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 × 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS'><td><code>pass_011_none.png</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>37.6 × 27.6</td><td>1037.59</td><td>0</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr></tbody>
+        <thead><tr><th>Real Casting Image</th><th>Truth</th><th>Pred</th><th>OD / Cav (mm)</th><th>Pit / Lip Peak</th><th>Rim Area / Grad</th><th>Detected Defects</th><th>Decision Reason</th></tr></thead>
+        <tbody><tr data-res='PASS' data-match='FN' class='err-row'><td><code>cast_def_0_3855.jpeg</code></td><td>FAIL</td><td><span class='badge pass'>PASS</span></td><td>102.0 / 56.17</td><td>0.0 / 0.0</td><td>0.0 / 2</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_4026.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>94.0 / 52.83</td><td>116.2 / 100.1</td><td>25.0 / 125</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=2,peak=116.2); lip_cavity(n=1,peak=100.1); rim_burr_or_roughness(area=25.0px,grad=125)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_4239.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>119.5 / 62.52</td><td>103.2 / 86.3</td><td>143.5 / 265</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=8,peak=103.2); lip_cavity(n=1,peak=86.3); rim_burr_or_roughness(area=143.5px,grad=265)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_4577.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>104.5 / 56.83</td><td>126.6 / 93.9</td><td>514.5 / 950</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=3,peak=126.6); lip_cavity(n=1,peak=93.9); rim_burr_or_roughness(area=514.5px,grad=950)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_4708.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>114.5 / 61.38</td><td>144.3 / 0.0</td><td>0.0 / 21</td><td><code>pinhole_blowhole</code></td><td class='reason'>pinhole_blowhole(n=1,peak=144.3)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_4971.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>98.5 / 55.7</td><td>117.8 / 72.5</td><td>158.5 / 575</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=117.8); rim_burr_or_roughness(area=158.5px,grad=575)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_5146.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>103.5 / 55.97</td><td>168.2 / 125.4</td><td>103.5 / 772</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=168.2); lip_cavity(n=1,peak=125.4); rim_burr_or_roughness(area=103.5px,grad=772)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_5302.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>107.0 / 59.25</td><td>93.0 / 53.8</td><td>13.0 / 85</td><td><code>pinhole_blowhole</code></td><td class='reason'>pinhole_blowhole(n=1,peak=93.0)</td></tr><tr data-res='PASS' data-match='FN' class='err-row'><td><code>cast_def_0_5480.jpeg</code></td><td>FAIL</td><td><span class='badge pass'>PASS</span></td><td>113.5 / 60.75</td><td>0.0 / 0.0</td><td>7.0 / 31</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_5712.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>102.0 / 57.74</td><td>113.7 / 102.3</td><td>26.5 / 140</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=2,peak=113.7); lip_cavity(n=1,peak=102.3); rim_burr_or_roughness(area=26.5px,grad=140)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_5954.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>101.5 / 55.77</td><td>105.6 / 81.6</td><td>129.5 / 816</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=105.6); lip_cavity(n=1,peak=81.6); rim_burr_or_roughness(area=129.5px,grad=816)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_6184.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>101.0 / 52.96</td><td>81.9 / 133.7</td><td>325.5 / 635</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=4,peak=81.9); lip_cavity(n=1,peak=133.7); rim_burr_or_roughness(area=325.5px,grad=635)</td></tr><tr data-res='PASS' data-match='FN' class='err-row'><td><code>cast_def_0_6422.jpeg</code></td><td>FAIL</td><td><span class='badge pass'>PASS</span></td><td>98.0 / 64.31</td><td>46.7 / 0.0</td><td>0.0 / 40</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_6687.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>99.5 / 54.42</td><td>120.7 / 77.0</td><td>103.0 / 434</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=2,peak=120.7); rim_burr_or_roughness(area=103.0px,grad=434)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_6887.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>100.0 / 54.52</td><td>170.4 / 71.7</td><td>272.5 / 1076</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=2,peak=170.4); rim_burr_or_roughness(area=272.5px,grad=1076)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_7126.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>108.5 / 59.93</td><td>104.9 / 0.0</td><td>13.0 / 62</td><td><code>pinhole_blowhole</code></td><td class='reason'>pinhole_blowhole(n=1,peak=104.9)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_7324.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>101.5 / 57.66</td><td>83.9 / 0.0</td><td>0.0 / 75</td><td><code>pinhole_blowhole</code></td><td class='reason'>pinhole_blowhole(n=1,peak=83.9)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_7462.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>105.5 / 59.51</td><td>146.0 / 123.2</td><td>0.0 / 75</td><td><code>lip_cavity,pinhole_blowhole</code></td><td class='reason'>pinhole_blowhole(n=2,peak=146.0); lip_cavity(n=1,peak=123.2)</td></tr><tr data-res='PASS' data-match='FN' class='err-row'><td><code>cast_def_0_7581.jpeg</code></td><td>FAIL</td><td><span class='badge pass'>PASS</span></td><td>116.5 / 64.37</td><td>0.0 / 0.0</td><td>0.0 / 20</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='FN' class='err-row'><td><code>cast_def_0_7779.jpeg</code></td><td>FAIL</td><td><span class='badge pass'>PASS</span></td><td>112.5 / 64.7</td><td>0.0 / 0.0</td><td>0.0 / 78</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_7937.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>96.5 / 53.15</td><td>119.6 / 70.2</td><td>110.0 / 772</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=119.6); rim_burr_or_roughness(area=110.0px,grad=772)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_8129.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>96.5 / 53.6</td><td>47.8 / 80.7</td><td>101.5 / 681</td><td><code>lip_cavity,rim_burr</code></td><td class='reason'>lip_cavity(n=1,peak=80.7); rim_burr_or_roughness(area=101.5px,grad=681)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_8340.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>98.5 / 54.4</td><td>76.0 / 67.1</td><td>298.5 / 933</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=76.0); rim_burr_or_roughness(area=298.5px,grad=933)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_8587.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>102.0 / 55.98</td><td>90.6 / 0.0</td><td>36.0 / 119</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=90.6); rim_burr_or_roughness(area=36.0px,grad=119)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_8722.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>98.0 / 56.16</td><td>112.1 / 52.4</td><td>130.0 / 603</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=2,peak=112.1); rim_burr_or_roughness(area=130.0px,grad=603)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_8948.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>102.5 / 58.19</td><td>81.4 / 85.4</td><td>409.5 / 448</td><td><code>lip_cavity,pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=7,peak=81.4); lip_cavity(n=1,peak=85.4); rim_burr_or_roughness(area=409.5px,grad=448)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_9146.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>102.5 / 57.16</td><td>104.5 / 0.0</td><td>0.0 / 32</td><td><code>pinhole_blowhole</code></td><td class='reason'>pinhole_blowhole(n=1,peak=104.5)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_9346.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>109.0 / 60.7</td><td>122.0 / 0.0</td><td>73.5 / 215</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=3,peak=122.0); rim_burr_or_roughness(area=73.5px,grad=215)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_9520.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>103.5 / 57.77</td><td>133.0 / 100.3</td><td>0.0 / 28</td><td><code>lip_cavity,pinhole_blowhole</code></td><td class='reason'>pinhole_blowhole(n=2,peak=133.0); lip_cavity(n=2,peak=100.3)</td></tr><tr data-res='FAIL' data-match='OK'><td><code>cast_def_0_9687.jpeg</code></td><td>FAIL</td><td><span class='badge fail'>FAIL</span></td><td>104.0 / 58.37</td><td>118.3 / 0.0</td><td>19.0 / 80</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=118.3); rim_burr_or_roughness(area=19.0px,grad=80)</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_5465.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>111.0 / 58.92</td><td>65.4 / 0.0</td><td>36.0 / 109</td><td><code>rim_burr</code></td><td class='reason'>rim_burr_or_roughness(area=36.0px,grad=109)</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_5576.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>110.5 / 66.69</td><td>0.0 / 0.0</td><td>0.0 / 49</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_5685.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>108.5 / 58.39</td><td>43.1 / 0.0</td><td>0.0 / 7</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_583.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>102.5 / 56.14</td><td>0.0 / 0.0</td><td>0.0 / 17</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_6018.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>109.5 / 62.34</td><td>48.7 / 0.0</td><td>146.5 / 195</td><td><code>rim_burr</code></td><td class='reason'>rim_burr_or_roughness(area=146.5px,grad=195)</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_6189.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>113.0 / 67.75</td><td>0.0 / 0.0</td><td>0.0 / 15</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_6295.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>97.0 / 52.92</td><td>0.0 / 0.0</td><td>0.0 / 72</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_645.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>103.5 / 57.96</td><td>0.0 / 0.0</td><td>0.0 / 60</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_661.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>109.0 / 61.06</td><td>39.4 / 0.0</td><td>0.0 / 84</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_6802.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>100.0 / 57.84</td><td>72.3 / 0.0</td><td>70.5 / 211</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=72.3); rim_burr_or_roughness(area=70.5px,grad=211)</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_6890.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>114.0 / 70.64</td><td>135.7 / 0.0</td><td>282.0 / 273</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=1,peak=135.7); rim_burr_or_roughness(area=282.0px,grad=273)</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_7076.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>100.0 / 57.04</td><td>36.2 / 0.0</td><td>44.0 / 145</td><td><code>rim_burr</code></td><td class='reason'>rim_burr_or_roughness(area=44.0px,grad=145)</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_7194.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>111.0 / 63.68</td><td>40.0 / 0.0</td><td>0.0 / 56</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_7342.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>112.5 / 61.51</td><td>0.0 / 0.0</td><td>0.0 / 3</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_7460.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>105.5 / 58.82</td><td>0.0 / 0.0</td><td>0.0 / 13</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_7604.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>108.0 / 61.67</td><td>61.7 / 0.0</td><td>86.5 / 254</td><td><code>rim_burr</code></td><td class='reason'>rim_burr_or_roughness(area=86.5px,grad=254)</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_773.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>118.0 / 72.77</td><td>161.3 / 0.0</td><td>322.5 / 275</td><td><code>pinhole_blowhole,rim_burr</code></td><td class='reason'>pinhole_blowhole(n=4,peak=161.3); rim_burr_or_roughness(area=322.5px,grad=275)</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_7872.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>114.0 / 60.73</td><td>67.2 / 65.5</td><td>51.0 / 98</td><td><code>rim_burr</code></td><td class='reason'>rim_burr_or_roughness(area=51.0px,grad=98)</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_8079.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>117.0 / 63.69</td><td>0.0 / 0.0</td><td>0.0 / 9</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_8278.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>108.0 / 58.07</td><td>60.4 / 0.0</td><td>0.0 / 84</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_8438.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>109.5 / 58.92</td><td>0.0 / 0.0</td><td>0.0 / 22</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_8540.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>106.5 / 58.33</td><td>0.0 / 0.0</td><td>0.0 / 7</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_872.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>106.5 / 65.08</td><td>0.0 / 0.0</td><td>0.0 / 17</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_8875.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>101.0 / 55.94</td><td>0.0 / 0.0</td><td>0.0 / 27</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_9112.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>108.5 / 67.17</td><td>0.0 / 0.0</td><td>0.0 / 54</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_9201.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>107.5 / 59.01</td><td>0.0 / 0.0</td><td>0.0 / 10</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_9277.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>111.5 / 61.54</td><td>0.0 / 0.0</td><td>0.0 / 18</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_9395.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>114.5 / 61.88</td><td>46.5 / 0.0</td><td>0.0 / 71</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='PASS' data-match='OK'><td><code>cast_ok_0_9634.jpeg</code></td><td>PASS</td><td><span class='badge pass'>PASS</span></td><td>96.0 / 53.17</td><td>0.0 / 0.0</td><td>0.0 / 8</td><td><code>none</code></td><td class='reason'>within_tolerance</td></tr><tr data-res='FAIL' data-match='FP' class='err-row'><td><code>cast_ok_0_9791.jpeg</code></td><td>PASS</td><td><span class='badge fail'>FAIL</span></td><td>120.0 / 63.97</td><td>58.6 / 0.0</td><td>24.5 / 79</td><td><code>rim_burr</code></td><td class='reason'>rim_burr_or_roughness(area=24.5px,grad=79)</td></tr></tbody>
       </table>
     </div>
   </section>
 
   <section>
     <div class="sec-head">
-      <h2>4. Run Locally (Batch CLI, Streamlit UI &amp; Unit Tests)</h2>
+      <h2>4. Run Locally (Batch CLI, Streamlit UI &amp; Real-Fixture Tests)</h2>
     </div>
 <pre><code>pip install -r requirements.txt
-python -m src.synthetic_data                 # generate 48 synthetic samples + test split
-python -m src.main                           # inspect data/test &amp; write CSV report
-streamlit run app.py                         # launch interactive Streamlit inspection UI
-python -m unittest discover -s tests -v      # run 6 automated unit tests</code></pre>
+python -m src.main                           # inspect 60 real castings in data/test &amp; write CSV report
+streamlit run app.py                         # launch interactive Streamlit AOI UI (upload or built-in samples)
+python -m unittest discover -s tests -v      # run 7 automated unit tests on real casting fixtures</code></pre>
   </section>
 
   <footer><a href="https://coderplayer66.github.io/hk-web3-portfolio/">Web3 &amp; RWA Hub</a> · <a href="https://coderplayer66.github.io/due-diligence-agent/">Due Diligence Agent</a> · <a href="https://github.com/Coderplayer66/industrial-vision-qc" target="_blank">GitHub Source</a></footer>
@@ -391,8 +401,8 @@ python -m unittest discover -s tests -v      # run 6 automated unit tests</code>
   <div class="lb-box">
     <div class="lb-head"><strong id="lbTitle">Sample Comparison</strong><button class="flip-btn" onclick="document.getElementById('lb').classList.remove('open')">Close ✕</button></div>
     <div class="lb-pair">
-      <div><img id="lbIn" src="" alt="Input" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem">Original Synthetic Input</div></div>
-      <div><img id="lbOut" src="" alt="Annotated" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem" id="lbMeta">OpenCV Annotated Output</div></div>
+      <div><img id="lbIn" src="" alt="Original casting" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem">Original Real Factory Casting (512×512)</div></div>
+      <div><img id="lbOut" src="" alt="Annotated AOI output" /><div style="font-size:.78rem;color:var(--faint);margin-top:.3rem" id="lbMeta">OpenCV AOI Annotated Output</div></div>
     </div>
   </div>
 </div>
@@ -405,7 +415,7 @@ function updateCompare(val) {
 function setHeroSample(stem, btn) {
   document.querySelectorAll('.mpill').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  document.getElementById('cmpBefore').src = `assets/inputs/${stem}.png`;
+  document.getElementById('cmpBefore').src = `assets/inputs/${stem}.jpeg`;
   document.getElementById('cmpAfter').src = `assets/outputs/${stem}_result.png`;
 }
 function showStepDemo(idx, btn) {
@@ -413,13 +423,13 @@ function showStepDemo(idx, btn) {
   btn.classList.add('active');
   document.querySelectorAll('.step-panel').forEach(p => p.classList.toggle('active', Number(p.dataset.step) === idx));
 }
-function filterGallery(verdict, part, btn) {
+function filterGallery(verdict, defectTag, btn) {
   btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   document.querySelectorAll('.gcard').forEach(c => {
     const okV = (verdict === 'ALL' || c.dataset.verdict === verdict);
-    const okP = (part === 'ALL' || c.dataset.part === part);
-    c.style.display = (okV && okP) ? '' : 'none';
+    const okD = (defectTag === 'ALL' || c.dataset.defect.includes(defectTag));
+    c.style.display = (okV && okD) ? '' : 'none';
   });
 }
 function toggleCardImg(btn) {
@@ -438,11 +448,13 @@ function openLightbox(inSrc, outSrc, title, meta) {
   document.getElementById('lbMeta').textContent = meta;
   document.getElementById('lb').classList.add('open');
 }
-function filterTable(status, btn) {
+function filterTable(mode, btn) {
   btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   document.querySelectorAll('#reportTable tbody tr').forEach(tr => {
-    tr.style.display = (status === 'ALL' || tr.dataset.res === status) ? '' : 'none';
+    if (mode === 'ALL') tr.style.display = '';
+    else if (mode === 'ERR') tr.style.display = (tr.dataset.match !== 'OK') ? '' : 'none';
+    else tr.style.display = (tr.dataset.res === mode) ? '' : 'none';
   });
 }
 </script>

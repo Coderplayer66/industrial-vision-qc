@@ -1,46 +1,51 @@
-# OpenCV-based Industrial Vision Inspection Prototype (`industrial-vision-qc`)
+# Industrial Vision QC — Real Metal Casting AOI Prototype
 
-**Project Page:** https://coderplayer66.github.io/industrial-vision-qc/  
-**Main Portfolio:** https://coderplayer66.github.io/hk-web3-portfolio/
+A PC-local, **rule-based computer vision** Automated Optical Inspection (AOI) pipeline built with Python, OpenCV, NumPy, Pandas, PyYAML, and Streamlit for **real factory submersible pump impeller metal castings** (512×512 top-view photographs).
 
-A PC-local machine vision quality inspection prototype for synthetic inspection images. It simulates an end-to-end industrial inspection station without physical cameras or proprietary factory datasets.
+- **Live Showcase (GitHub Pages):** https://coderplayer66.github.io/industrial-vision-qc/
+- **Zero Deep Learning Weights:** Pure classical OpenCV metrology and defect localization running at **~12.4 ms/image (~80 FPS on CPU)**.
 
-## What it does
+## Inspection Pipeline
 
-- **Modular OpenCV Inspection Pipeline:** Grayscale + Gaussian blur -> Binary thresholding & Canny + `5x5` morphological open/close -> Largest-contour part localization (`minAreaRect`) -> Pixel-to-millimeter measurement (`length_mm`, `width_mm`, `area_mm2`, inner-hole detection) -> Rule-based defect detection -> YAML-configured `PASS / FAIL` decision -> Annotated PNG + structured CSV report.
-- **24-Sample Test Evaluation:** Generated 48 synthetic images (24 `PASS`, 24 `FAIL`) across 3 part types (metal plates, washers, PCBs) and ran batch inspection across the 24-image held-out test set in `outputs/reports/inspection_report.csv`, achieving **24/24 (12/12 PASS, 12/12 FAIL, 0 FP, 0 FN)** on synthetic fixed-distance data, with documented subtype overlap nuances (`stain` and cross-hole `scratch` bounding-box edge cases).
-- **Interactive Streamlit app:** Upload a part image to inspect intermediate preprocessing masks (`gray`, `binary`, `edges`, `closed`), geometry measurements, bounding-box defect tables, and download single-row CSV results.
+1. **Illumination Normalization (`src/preprocess.py`):** CLAHE contrast normalization, Gaussian denoising, Canny edge extraction, and morphological segmentation of the dark recessed impeller vane cavity.
+2. **Dual-Center Parallax-Corrected Localization (`src/localization.py`):** Separately fits the recessed inner cavity ellipse `(cx_in, cy_in, r_cav)` and refines the raised machined flange circle `(cx_out, cy_out, r_outer)` via 2-iteration polar radial-gradient 1st-harmonic centering, eliminating 3D camera parallax between the cavity and flange face.
+3. **Concentric Metrology (`src/measurement.py`):** Measures outer flange diameter, inner cavity diameter, shaft bore diameter, flange surface area, and dual-center concentricity offset in millimeters (`config/config.yaml`).
+4. **Polar Rotational-Median Defect Detection (`src/defect_detection.py`):** Unwraps the casting into linear polar coordinates `(θ × r)` and subtracts an outlier-clipped circular angular background along `θ`. Because concentric CNC/lathe tool marks and radial lighting gradients are rotationally uniform, only true localized casting defects remain:
+   - `pinhole_blowhole`: Dark blowholes, pinholes, and shrinkage cavities on the machined outer flange.
+   - `lip_cavity`: Pits and nicks along the inner machined step/groove.
+   - `rim_burr`: Protruding casting flash, edge chips, and high-frequency angular rim roughness (`|dI/dθ|`).
+5. **YAML Decision Gate & Audit Export (`src/decision.py`, `src/report.py`):** Applies configurable tolerance and defect thresholds to output `PASS`/`FAIL` verdicts, color-coded bounding-box overlays, and structured CSV audit reports.
 
-## Pipeline
+## Out-of-Sample Benchmark on Real Castings
 
-```text
-Image Input
-  -> Preprocess (Grayscale, Gaussian Blur, Threshold 220, Canny 50/150, 5x5 Morph Open/Close)
-  -> Part Localization (Contour Area >= 10,000 px, minAreaRect)
-  -> Measurement (10.0 px/mm calibration -> L/W/Area/Holes)
-  -> Defect Detection (Black Spot < 70, Scratch HoughLinesP + Aspect Ratio, Edge Missing Convex Hull)
-  -> PASS / FAIL Decision (config/config.yaml)
-  -> Annotated Image + CSV Report
-```
+Evaluated on **Pilot Technocast** real submersible pump impeller castings (`casting_512x512`, raw `512×512` top-view photos; see [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md)). Thresholds in `config/config.yaml` were calibrated on the first 500 images (`250 ok_front` + `250 def_front`) and evaluated strictly out-of-sample on the remaining **800 unseen castings**:
 
-## Run
+| Split | Images | Accuracy | Precision | Recall | F1-Score | Confusion Matrix (TP / TN / FP / FN) | Avg Latency |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| **Full Held-Out Set** (`outputs/reports/full_heldout_benchmark.json`) | 800 (269 OK / 531 DEF) | **86.88%** | **89.30%** | **91.15%** | **90.21%** | 484 / 211 / 58 / 47 | 12.4 ms |
+| **Committed Repo Test Split** (`data/test/`, stride-sampled) | 60 (30 OK / 30 DEF) | **76.7%** | **73.5%** | **83.3%** | **78.1%** | 25 / 21 / 9 / 5 | 12.4 ms |
+
+### Honest Classical-CV Boundaries
+- **Strengths:** Fast (~80 FPS CPU), fully interpretable pixel-level defect localization on blowholes, pinholes, lip pits, and rim burrs/flash under both bright-white and medium-grey factory tabletops.
+- **Limitations:** Subtle micro-scuffs and hairline marks near lathe-chatter noise floor cause false negatives (~8.8% FN on the 800-image held-out set), while heavy machining chatter or sharp directional rim shadows occasionally trigger false positives (~21.6% FPR on `ok_front`). In production AOI, this classical pipeline acts as the deterministic metrology + gross-defect stage paired with a lightweight anomaly/CNN second-stage classifier.
+
+## Quick Start
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1. Generate synthetic dataset (data/normal, data/defective, data/test, data/labels.csv)
-python -m src.synthetic_data
-
-# 2. Run batch inspection (outputs/images/*_result.png & outputs/reports/inspection_report.csv)
+# 1. Batch-inspect the 60 committed real castings & write outputs/reports/inspection_report.csv
 python -m src.main
 
-# 3. Launch interactive Streamlit demo
+# 2. Launch interactive Streamlit inspection UI (supports upload or built-in real samples)
 streamlit run app.py
 
-# 4. Run unit tests
+# 3. Run automated unit tests (7 tests on real casting fixtures)
 python -m unittest discover -s tests -v
+
+# 4. Rebuild static GitHub Pages showcase (docs/index.html)
+python build_site.py
 ```
 
-> Heavy generated PNG folders (`data/normal/`, `data/defective/`, `data/test/`, `outputs/images/`) are excluded from git via `.gitignore`; curated before/after pairs live in `docs/assets/` for the GitHub Pages site, and full local batches regenerate via `python -m src.synthetic_data && python -m src.main`.
+## Attribution
+Real metal casting images are sourced from **Casting Product Image Data for Quality Inspection** (Pilot Technocast / Ravirajsinh Dabhi, Kaggle) for non-commercial research and portfolio benchmarking. See [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md).
