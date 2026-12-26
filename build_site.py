@@ -214,10 +214,10 @@ def main() -> None:
 <title>Industrial Vision QC — Real Metal Casting OpenCV AOI</title>
 <style>
   :root {{
-    --bg:#f8fafc; --surface:#ffffff; --subtle:#f1f5f9;
-    --ink:#0f172a; --muted:#475569; --faint:#64748b;
-    --accent:#0284c7; --accent-dark:#0369a1; --accent-soft:#e0f2fe;
-    --border:#e2e8f0; --pass-bg:#dcfce7; --pass-fg:#166534; --fail-bg:#fee2e2; --fail-fg:#991b1b;
+    --bg:#f5f4f0; --surface:#ffffff; --subtle:#f0efe9;
+    --ink:#14171a; --muted:#374151; --faint:#525962;
+    --accent:#0f766e; --accent-dark:#115e59; --accent-soft:#e6f4f1;
+    --border:#e5e3dc; --pass-bg:#dcfce7; --pass-fg:#166534; --fail-bg:#fee2e2; --fail-fg:#991b1b;
     --warn-bg:#fef3c7; --warn-fg:#92400e;
     --shadow:0 1px 3px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.04);
   }}
@@ -229,7 +229,7 @@ def main() -> None:
   /* Sticky Navbar (Shared Portfolio Design System) */
   :focus-visible {{ outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }}
   section[id] {{ scroll-margin-top:76px; }}
-  .topbar {{ position:sticky; top:0; z-index:40; background:rgba(255,255,255,.95); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }}
+  .topbar {{ position:sticky; top:0; z-index:40; background:rgba(245,244,240,.94); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }}
   .topbar-inner {{ max-width:1160px; margin:0 auto; padding:.65rem 1.25rem; display:flex; align-items:center; justify-content:space-between; gap:.75rem; }}
   .brand {{ font-weight:700; color:var(--ink); text-decoration:none; font-size:.95rem; display:flex; align-items:center; gap:.5rem; white-space:nowrap; flex-shrink:0; }}
   .brand-dot {{ width:9px; height:9px; border-radius:50%; background:var(--accent); display:inline-block; }}
@@ -251,7 +251,7 @@ def main() -> None:
   h1 {{ margin:0 0 .75rem; font-size:2.2rem; line-height:1.15; letter-spacing:-.02em; }}
   .hero-sub {{ color:var(--muted); font-size:1rem; margin:0 0 1.2rem; max-width:56ch; }}
   .hero-actions {{ display:flex; flex-wrap:wrap; gap:.65rem; margin-bottom:1.25rem; }}
-  .btn-primary {{ background:var(--accent); color:#fff; text-decoration:none; padding:.6rem 1.15rem; border-radius:8px; font-weight:600; font-size:.92rem; box-shadow:0 2px 8px rgba(2,132,199,.25); }}
+  .btn-primary {{ background:var(--accent); color:#fff; text-decoration:none; padding:.6rem 1.15rem; border-radius:8px; font-weight:600; font-size:.92rem; }}
   .btn-primary:hover {{ background:var(--accent-dark); }}
   .btn-ghost {{ background:var(--surface); color:var(--ink); border:1px solid var(--border); text-decoration:none; padding:.58rem 1.05rem; border-radius:8px; font-weight:600; font-size:.9rem; }}
   .btn-ghost:hover {{ background:var(--subtle); }}
@@ -340,7 +340,7 @@ def main() -> None:
   tr.err-row {{ background:#fffbeb; }}
   .reason {{ font-size:.76rem; color:var(--muted); }}
   code {{ background:#e2e8f0; padding:.06rem .28rem; border-radius:4px; font-size:.84em; }}
-  pre {{ background:#0f172a; color:#e2e8f0; padding:1rem; border-radius:10px; overflow-x:auto; font-size:.82rem; margin:0; }}
+  pre {{ background:var(--subtle); color:var(--ink); border:1px solid #d4d1c7; border-left:3px solid var(--accent); padding:1rem; border-radius:8px; overflow-x:auto; font-size:.82rem; margin:0; }}
   pre code {{ background:none; color:inherit; }}
 
   /* Lightbox */

@@ -38,10 +38,10 @@ from src.measurement import measure_part
 from src.preprocess import preprocess_image
 
 PALETTE = {
-    "navy": "#0f172a",
-    "blue": "#0284c7",
+    "navy": "#14171a",
+    "blue": "#0f766e",
     "amber": "#d97706",
-    "slate": "#64748b",
+    "slate": "#525962",
 }
 
 CONFIG_GRID: list[dict[str, Any]] = [
@@ -271,8 +271,8 @@ def render_vision_charts(grid_df: pd.DataFrame, config: dict, chart_dirs: list[P
         vis_rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
         cx_o, cy_o = int(round(loc["center_out"][0])), int(round(loc["center_out"][1]))
         cx_i, cy_i = int(round(loc["center_in"][0])), int(round(loc["center_in"][1]))
-        cv2.circle(vis_rgb, (cx_o, cy_o), r_out, (2, 132, 199), 2, cv2.LINE_AA)         # #0284c7 Blue
-        cv2.circle(vis_rgb, (cx_i, cy_i), r_in_flange, (2, 132, 199), 1, cv2.LINE_AA)
+        cv2.circle(vis_rgb, (cx_o, cy_o), r_out, (15, 118, 110), 2, cv2.LINE_AA)        # #0f766e Deep Teal
+        cv2.circle(vis_rgb, (cx_i, cy_i), r_in_flange, (15, 118, 110), 1, cv2.LINE_AA)
         for d in defs:
             x, y, bw, bh = d["bbox"]
             cv2.rectangle(vis_rgb, (x, y), (x + bw, y + bh), (217, 119, 6), 3)          # #d97706 Amber
@@ -302,8 +302,8 @@ def render_vision_charts(grid_df: pd.DataFrame, config: dict, chart_dirs: list[P
     )
     ax1.set_facecolor("#ffffff")
     cell_colors = [
-        ["#e0f2fe", "#fef3c7"],
-        ["#fef3c7", "#f1f5f9"],
+        ["#e6f4f1", "#fdf8ec"],
+        ["#fdf8ec", "#f0efe9"],
     ]
     cell_labels = [
         [f"TP = {cm[0, 0]}\n(91.15% Recall)", f"FN = {cm[0, 1]}\n(Hairline Miss)"],
@@ -363,10 +363,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run real casting threshold sensitivity and ablation benchmark.")
     parser.add_argument("--dataset-dir", type=Path, default=TEST_DIR, help="Directory with ok_front/def_front or flat test images.")
     parser.add_argument("--skip-tuning", type=int, default=0, help="Skip first N images per class used during threshold tuning.")
+    parser.add_argument("--from-csv", type=Path, default=None, help="Re-render charts directly from an existing sensitivity CSV.")
     parser.add_argument("--chart-out", type=Path, default=None, help="Optional extra directory to export PNG charts.")
     args = parser.parse_args()
 
     config = load_config(CONFIG_PATH)
+    chart_dirs = [OUTPUT_REPORT_DIR]
+    if args.chart_out is not None:
+        chart_dirs.append(args.chart_out)
+
+    if args.from_csv is not None and args.from_csv.exists():
+        grid_df = pd.read_csv(args.from_csv)
+        render_vision_charts(grid_df, config, chart_dirs)
+        print(f"Re-rendered vision charts from {args.from_csv}")
+        return
     samples = collect_image_samples(args.dataset_dir, skip_tuning=args.skip_tuning)
     if not samples:
         raise RuntimeError(f"No casting images found in {args.dataset_dir}")
