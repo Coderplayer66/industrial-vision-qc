@@ -34,8 +34,8 @@ REPORT_PATH = ROOT / "outputs" / "reports" / "inspection_report.csv"
 FULL_BENCH_PATH = ROOT / "outputs" / "reports" / "full_heldout_benchmark.json"
 
 REPO_URL = "https://github.com/Coderplayer66/industrial-vision-qc"
-PORTFOLIO_URL = "https://coderplayer66.github.io/hk-web3-portfolio/"
-DD_AGENT_URL = "https://coderplayer66.github.io/due-diligence-agent/"
+V2_REPO_URL = "https://github.com/Coderplayer66/industrial-vision-qc-v2"
+ENG_CASE_STUDY_URL = "https://coderplayer66.github.io/smart-manufacturing-portfolio/projects/casting-vision-qa.html"
 
 STEP_DEMOS = [
     ("cast_def_0_4708.jpeg", "Flange Blowhole · Single 2-mm Cavity at 2 o'clock"),
@@ -360,11 +360,13 @@ def main() -> None:
 
 <nav class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="{PORTFOLIO_URL}"><span class="brand-dot"></span>Zhikang Xu · Portfolio</a>
+    <a class="brand" href="#"><span class="brand-dot"></span>Industrial Vision QC · V1 Baseline</a>
     <div class="nav-links">
-      <a class="nav-pill" href="{PORTFOLIO_URL}">Web3 &amp; RWA Hub</a>
-      <a class="nav-pill" href="{DD_AGENT_URL}">Due Diligence Agent</a>
-      <a class="nav-pill current" href="#">Industrial Vision QC</a>
+      <a class="nav-pill current" href="#">V1 Polar AOI Demo</a>
+      <a class="nav-pill" href="#pipeline">Pipeline</a>
+      <a class="nav-pill" href="#gallery">Gallery</a>
+      <a class="nav-pill" href="#benchmark">Benchmark</a>
+      <a class="nav-pill" href="{ENG_CASE_STUDY_URL}">V1 &rarr; V2 Case Study ↗</a>
       <a class="nav-cta" href="{REPO_URL}" target="_blank">GitHub Repo ↗</a>
     </div>
   </div>
@@ -501,7 +503,7 @@ streamlit run app.py                         # launch interactive Streamlit AOI 
 python -m unittest discover -s tests -v      # run 7 automated unit tests on real casting fixtures</code></pre>
   </section>
 
-  <footer><a href="{PORTFOLIO_URL}">Web3 &amp; RWA Hub</a> · <a href="{DD_AGENT_URL}">Due Diligence Agent</a> · <a href="{REPO_URL}" target="_blank">GitHub Source</a></footer>
+  <footer>Industrial Vision QC (V1 Polar OpenCV Baseline) · <a href="{REPO_URL}" target="_blank">V1 GitHub Source</a> · <a href="{V2_REPO_URL}" target="_blank">V2 Anomalib Upgrade</a> · <a href="{ENG_CASE_STUDY_URL}">V1 &rarr; V2 Case Study</a></footer>
 </div>
 
 <div id="lb" class="lb" onclick="if(event.target===this)this.classList.remove('open')">
